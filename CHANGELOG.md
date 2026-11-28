@@ -4,6 +4,14 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/).
 `X-BeamMP-Panel-Version` (header HTTP sur chaque réponse API) reflète la
 dernière entrée de ce fichier.
 
+## [À venir]
+
+### Corrections
+
+- Les miniatures des aperçus dont le nom contient une virgule, une espace ou un
+  accent (« Cote_Est,_USA.webp ») s'affichent à nouveau sur la page publique et
+  dans le catalogue, au lieu d'une image cassée.
+
 ## [3.5.0] — 2026-11-28
 
 ### Plusieurs serveurs

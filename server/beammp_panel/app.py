@@ -113,7 +113,9 @@ class HeadersMiddleware:
         await self.app(scope, receive, send_with_headers)
 
 
-THUMB_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,200}\.(?:webp|png|jpe?g)", re.I)
+# Un seul nom de fichier (ni / ni \, ni nom caché) : les aperçus importés gardent virgules, espaces ou accents
+# (« Cote_Est,_USA.webp » en prod, 28/11/2026).
+THUMB_NAME = re.compile(r"[^./\\\x00-\x1f][^/\\\x00-\x1f]{0,200}\.(?:webp|png|jpe?g)", re.I)
 THUMB_WIDTH = 400
 
 

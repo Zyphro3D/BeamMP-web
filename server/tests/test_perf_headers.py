@@ -40,8 +40,15 @@ def test_miniature_petite_image_gardee(client):
     assert Image.open(io.BytesIO(client.get("/images/thumb/petit.png").content)).size == (200, 100)
 
 
+def test_miniature_nom_avec_virgule(client):
+    images = Path(C.config.images_path)
+    Image.new("RGB", (640, 480)).save(images / "Cote_Est,_USA.webp")
+    r = client.get("/images/thumb/Cote_Est,_USA.webp")
+    assert r.status_code == 200 and Image.open(io.BytesIO(r.content)).size == (400, 300)
+
+
 def test_miniature_noms_refuses(client):
-    for nom in ("..%2Fsecret.webp", ".thumbs.webp", "absent.webp", "x.txt"):
+    for nom in ("..%2Fsecret.webp", ".thumbs.webp", "absent.webp", "x.txt", "..%5Csecret.webp", "a%2F..%2F..%2Fsecret.webp"):
         assert client.get(f"/images/thumb/{nom}").status_code == 404, nom
 
 
