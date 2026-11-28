@@ -32,10 +32,10 @@ log = logging.getLogger("beammp_panel")
 CSP = "; ".join([
     "default-src 'self'",
     "script-src 'self'",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "connect-src 'self'",
-    "font-src 'self' https://fonts.gstatic.com",
+    "font-src 'self'",
     "frame-src 'none'",
     "object-src 'none'",
     "base-uri 'self'",

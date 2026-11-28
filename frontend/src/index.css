@@ -1,5 +1,14 @@
 @import 'tailwindcss';
 
+/* Archivo (SIL OFL 1.1, voir assets/fonts/OFL-Archivo.txt), servie par le panel : aucun appel à un site tiers. */
+@font-face {
+  font-family: 'Archivo';
+  src: url('./assets/fonts/archivo-var.woff2') format('woff2');
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme {
@@ -12,7 +21,7 @@
   --color-surface-card: var(--surface-card);
   --color-surface-border: var(--surface-border);
 
-  --font-sans: Inter, system-ui, sans-serif;
+  --font-sans: Archivo, system-ui, sans-serif;
 }
 
 /*

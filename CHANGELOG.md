@@ -6,6 +6,11 @@ dernière entrée de ce fichier.
 
 ## [À venir]
 
+### Modifications
+
+- La police du panel (Archivo) est servie par le panel lui-même : plus aucun appel
+  à Google Fonts, ni depuis la page publique ni depuis l'administration.
+
 ### Corrections
 
 - Les miniatures des aperçus dont le nom contient une virgule, une espace ou un
