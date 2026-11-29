@@ -236,7 +236,7 @@
   "import_col_image": "Image",
   "import_col_status": "Statut",
   "import_status_imported": "Importé",
-  "import_status_skipped": "Ignoré (déjà présent)",
+  "import_status_skipped": "Ignoré",
   "import_status_updated": "Complété (identifiant de carte ajouté)",
   "import_status_error": "Erreur",
   "import_active_map": "Carte active, d'après Map = dans ServerConfig.toml : {map}. Les autres cartes sont rangées.",

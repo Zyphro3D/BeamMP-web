@@ -236,7 +236,7 @@
   "import_col_image": "Image",
   "import_col_status": "Status",
   "import_status_imported": "Imported",
-  "import_status_skipped": "Skipped (already exists)",
+  "import_status_skipped": "Skipped",
   "import_status_updated": "Updated (map ID added)",
   "import_status_error": "Error",
   "import_active_map": "Active map, from Map = in ServerConfig.toml: {map}. The other maps are put away.",

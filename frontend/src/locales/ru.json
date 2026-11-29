@@ -236,7 +236,7 @@
   "import_col_image": "Изображение",
   "import_col_status": "Статус",
   "import_status_imported": "Импортировано",
-  "import_status_skipped": "Пропущено (уже существует)",
+  "import_status_skipped": "Пропущено",
   "import_status_updated": "Дополнено (добавлен ID карты)",
   "import_status_error": "Ошибка",
   "import_active_map": "Активная карта по Map = в ServerConfig.toml: {map}. Остальные карты убраны.",
