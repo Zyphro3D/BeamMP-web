@@ -347,7 +347,7 @@ install_server() {
     # shellcheck disable=SC1091
     ver="$(. /etc/os-release && printf '%s' "${VERSION_ID:-}")"
     ASSET="BeamMP-Server.$id.$ver.$arch"
-    mkdir -p "$SERVER_DIR/Resources/Client" "$SERVER_DIR/Resources/Server"
+    mkdir -p "$SERVER_DIR/Resources/Client" "$SERVER_DIR/Resources/Server" "$SERVER_DIR/Resources/import"
     if [ ! -x "$SERVER_DIR/BeamMP-Server" ]; then
         say "Téléchargement de BeamMP-Server ($ASSET)"
         read -r S_URL S_SHA < <(curl -fsSL "https://api.github.com/repos/BeamMP/BeamMP-Server/releases/latest" \

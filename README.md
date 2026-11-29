@@ -274,10 +274,15 @@ docker compose logs -f app
 
 **Import des mods existants :**
 
-Si des mods sont déjà présents dans le dossier `Resources/` du serveur BeamMP, utiliser
-la fonctionnalité **Scan & Import** (sidebar → Import) pour les enregistrer automatiquement
-en base de données. Le scan extrait le nom depuis `info.json` et l'image de prévisualisation
-depuis le zip.
+Venir d'un serveur géré à la main : copier tous ses mods (`.zip`, `.pak`, sous-dossiers
+acceptés) dans `Resources/import/` du serveur, puis **Scan & Import** (sidebar → Import →
+« Run import »). Pour chaque fichier, le panel lit le nom (`info.json`), le type (véhicule,
+carte, mod), l'image d'aperçu et les métadonnées, crée l'entrée en base et le range :
+véhicules et mods actifs dans `Client/`, cartes rangées sauf celle de `Map =`
+(ServerConfig.toml), qui devient la carte active. Un fichier dont le nom existe déjà, ou
+illisible, reste dans `import/` avec la raison affichée ; rien n'est écrasé ni supprimé.
+Les zips déjà posés dans `Client/`, `inactive_mod/` et `inactive_map/` sont pris aussi.
+Les descriptions restent à écrire (carte de chaque mod).
 
 **Images des mods/véhicules/cartes :**
 

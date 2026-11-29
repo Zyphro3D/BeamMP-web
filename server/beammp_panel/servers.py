@@ -199,6 +199,7 @@ def create(name: str, port: Any, auth_key: str, instances: list[InstanceConfig])
         try:
             (d / "Resources" / "Client").mkdir(parents=True)
             (d / "Resources" / "Server").mkdir(parents=True)
+            (d / "Resources" / "import").mkdir(parents=True)
             (d / "ServerConfig.toml").write_text(_server_config(name, port, auth_key), encoding="utf-8")
             (d / "Server.log").touch()
             entry = {"id": sid, "name": name, "port": port, "created": int(time.time())}

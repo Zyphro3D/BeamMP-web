@@ -255,6 +255,47 @@ def test_scan_import_follows_map_setting(admin, env):
     assert admin.get("/api/admin/i/default/consistency").json()["summary"]["errors"] == 0
 
 
+def test_scan_import_drop_folder(admin, env):
+    """Migration d'un serveur géré à la main : tout est copié dans Resources/import/, « Run import » range (#4989)."""
+    import re as _re
+    cfg = env / "ServerConfig.toml"
+    cfg.write_text(_re.sub(r"(?m)^Map\s*=.*$", 'Map = "/levels/utah_x/info.json"', cfg.read_text())
+                   if "Map" in cfg.read_text() else cfg.read_text() + '\nMap = "/levels/utah_x/info.json"\n')
+    drop = env / "res" / "import"
+    (drop / "cars" / "old").mkdir(parents=True)
+    (drop / "maps").mkdir()
+    (drop / "cars" / "old" / "dynamo.zip").write_bytes(vehicle_zip())
+    (drop / "cars" / "pack.pak").write_bytes(vehicle_zip())
+    (drop / "maps" / "hills.zip").write_bytes(map_zip("hills_x"))
+    (drop / "maps" / "utah.zip").write_bytes(map_zip("utah_x"))
+    (drop / "broken.zip").write_bytes(b"PK\x03\x04")
+    (drop / "notes.txt").write_text("pas un mod")
+    (env / "res" / "Client" / "taken.zip").write_bytes(vehicle_zip())
+    (drop / "taken.zip").write_bytes(vehicle_zip())
+
+    rep = admin.post("/api/admin/i/default/scan-import").json()
+    by = {r["filename"]: r for r in rep["results"]}
+    assert by["import/cars/old/dynamo.zip"]["status"] == "imported" and by["import/cars/old/dynamo.zip"]["type"] == "vehicle"
+    assert by["import/cars/pack.pak"]["status"] == "imported"
+    assert by["import/maps/utah.zip"]["type"] == "map"
+    assert by["import/broken.zip"]["status"] == "error"
+    assert by["import/taken.zip"]["status"] == "skipped"        # même nom qu'un fichier du serveur : laissé en place
+    assert by["taken.zip"]["status"] == "imported"              # celui de Client/, importé par le scan habituel
+    assert rep["activeMap"] == "utah_x"
+
+    mods = {m["filename"]: m for m in admin.get("/api/i/default/mods").json()}
+    assert mods["dynamo.zip"]["active"] and mods["pack.pak"]["active"]
+    assert mods["utah.zip"]["active"] and not mods["hills.zip"]["active"]
+    assert (env / "res" / "Client" / "dynamo.zip").exists() and (env / "res" / "Client" / "utah.zip").exists()
+    assert not (env / "res" / "Client" / "hills.zip").exists()
+    # import/ vidé de ce qui est rangé ; restent le fichier cassé, le doublon et ce qui n'est pas un mod
+    restants = sorted(str(p.relative_to(drop)) for p in drop.rglob("*") if p.is_file())
+    assert restants == ["broken.zip", "notes.txt", "taken.zip"]
+    assert not (drop / "cars").exists() and not (drop / "maps").exists()
+    assert admin.get("/api/admin/i/default/consistency").json()["summary"]["errors"] == 0
+    assert admin.post("/api/admin/i/default/scan-import").json()["imported"] == 0
+
+
 def test_scan_import_backfills_missing_map_id(admin, env):
     """Une carte importée par la 3.3.1 (sans map_id) le reçoit au prochain import."""
     (env / "res" / "Client" / "earthng_planet.zip").write_bytes(map_zip("e2r_world"))

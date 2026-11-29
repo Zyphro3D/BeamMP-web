@@ -308,6 +308,7 @@ def create_app(*, start_watchers: bool = True, frontend_dir: str | None = None) 
             await asyncio.to_thread(modstate.repair_map_ids, C.config.instances)
             for inst in C.config.instances:
                 await asyncio.to_thread(modstate.ensure_earth_map, inst)
+                await asyncio.to_thread(library.ensure_drop_dir, inst)    # Resources/import/ : mods d'un ancien serveur
         except Exception:      # une réparation ratée ne doit jamais empêcher le panel de démarrer
             log.exception("Réparation des identifiants de carte impossible")
         # Zips encore rangés serveur par serveur : dans la bibliothèque commune, liés là où ils sont actifs. En tâche de

@@ -55,6 +55,31 @@ def client_file(inst, filename: str) -> str:
     return os.path.join(inst.beammp.resources_path, "Client", filename)
 
 
+DROP_DIR = "import"
+
+
+def drop_dir(inst) -> str:
+    """Dossier d'arrivée d'un serveur (Resources/import/) : on y copie les mods d'un ancien serveur, « Run import » les
+    range. Visible depuis l'hôte comme depuis le conteneur, car dans Resources/."""
+    return os.path.join(inst.beammp.resources_path, DROP_DIR)
+
+
+def ensure_drop_dir(inst) -> str:
+    """Crée Resources/import/ avec le propriétaire et les droits de Resources/ : l'utilisateur de l'hôte doit pouvoir y
+    copier ses fichiers même si le panel (conteneur) l'a créé."""
+    path = drop_dir(inst)
+    if not os.path.isdir(path):
+        ensure_dir(path)
+        try:
+            st = os.stat(inst.beammp.resources_path)
+            os.chmod(path, st.st_mode & 0o7777)
+            if hasattr(os, "chown"):
+                os.chown(path, st.st_uid, st.st_gid)
+        except OSError:
+            pass                    # pas root, ou système sans chown : le dossier existe quand même
+    return path
+
+
 def inactive_file(inst, type_: str, filename: str) -> str:
     return os.path.join(inst.beammp.resources_path, INACTIVE_DIRS.get(type_, "inactive_mod"), filename)
 

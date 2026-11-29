@@ -223,7 +223,7 @@
   "new_line": "↵ new line",
   "nav_import": "Import",
   "import_title": "Scan & Import",
-  "import_desc": "Scans Client/, inactive_mod/ and inactive_map/ directories and automatically creates database entries for every mod/map not yet registered. Extracts the name from info.json and a preview image from the zip.",
+  "import_desc": "Copy the mods of an existing server into Resources/import/ (subfolders allowed), then run the import. Each zip or pak gets its entry (name from info.json, type, preview image) and is put in place: vehicles and mods active, maps put away except the one in Map =. Files already in Client/, inactive_mod/ and inactive_map/ are picked up too. Nothing is overwritten or deleted.",
   "import_run": "Run import",
   "import_scanning": "Scanning…",
   "import_total": "Total",

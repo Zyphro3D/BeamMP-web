@@ -223,7 +223,7 @@
   "new_line": "↵ nuova riga",
   "nav_import": "Importa",
   "import_title": "Scan & Import",
-  "import_desc": "Scansiona Client/, inactive_mod/ e inactive_map/ e crea automaticamente le voci nel database per mod/mappe non ancora registrate.",
+  "import_desc": "Copia le mod di un server esistente in Resources/import/ (sottocartelle ammesse), poi avvia l'importazione. Ogni zip o pak riceve la sua voce (nome da info.json, tipo, immagine di anteprima) e viene sistemato: veicoli e mod attivi, mappe messe da parte tranne quella di Map =. Vengono presi anche i file già in Client/, inactive_mod/ e inactive_map/. Niente viene sovrascritto o cancellato.",
   "import_run": "Avvia importazione",
   "import_scanning": "Scansione…",
   "import_total": "Totale",

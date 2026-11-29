@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import zipfile
 
 from starlette.concurrency import run_in_threadpool
@@ -351,6 +352,10 @@ def _import_file(inst, directory: str, filename: str, key: str, active: bool) ->
     """Crée l'entrée en base d'un zip/pak posé à la main (nom, type, image, métadonnées) et le range."""
     base = os.path.splitext(filename)[0]
     a = analyze_zip(os.path.join(directory, filename), key, C.config.images_path, base, inst.id)
+    return _register(inst, filename, a, active)
+
+
+def _register(inst, filename: str, a: dict, active: bool) -> dict:
     map_id = a["mapId"] if a["mapId"] and valid_map_id(a["mapId"]) else None
     db().run(
         "INSERT OR IGNORE INTO mods (instance_id, name, type, filename, image, active, map_id, metadata, created_at) "
@@ -362,6 +367,46 @@ def _import_file(inst, directory: str, filename: str, key: str, active: bool) ->
         library.place(inst, row, active)    # dans la bibliothèque, lié dans Client/ s'il est actif
     return {"filename": filename, "name": a["name"], "type": a["type"], "active": active,
             "hasImage": bool(a["imageFilename"]), "status": "imported"}
+
+
+def _import_dropped(inst, known: set[str]) -> list[dict]:
+    """Vide Resources/import/ (sous-dossiers compris) : chaque zip/pak est analysé, déplacé là où son type le veut et
+    enregistré. Véhicules et mods arrivent actifs (ils l'étaient sur l'ancien serveur), les cartes rangées (la carte de
+    `Map =` est activée ensuite). Un fichier déjà connu du panel reste dans import/ : rien n'est écrasé ni supprimé."""
+    drop = library.ensure_drop_dir(inst)
+    rp = inst.beammp.resources_path
+    results: list[dict] = []
+    for root, dirs, files in os.walk(drop):
+        dirs[:] = sorted(d for d in dirs if not os.path.islink(os.path.join(root, d)))
+        for f in sorted(files):
+            path = os.path.join(root, f)
+            shown = os.path.join(library.DROP_DIR, os.path.relpath(path, drop))
+            if not f.lower().endswith(MOD_EXTENSIONS) or os.path.islink(path):
+                continue
+            name = safe_basename(f)
+            taken = name in known or any(os.path.lexists(os.path.join(rp, d, name or ""))
+                                         for d in ("Client", "inactive_mod", "inactive_map"))
+            if not name or taken:
+                results.append({"filename": shown, "hasImage": False, "status": "skipped"})
+                continue
+            try:
+                a = analyze_zip(path, "inactive_mod", C.config.images_path, os.path.splitext(name)[0], inst.id)
+                active = a["type"] != "map"
+                dest_dir = os.path.join(rp, "Client" if active else library.INACTIVE_DIRS.get(a["type"], "inactive_mod"))
+                os.makedirs(dest_dir, exist_ok=True)
+                shutil.move(path, os.path.join(dest_dir, name))
+                r = _register(inst, name, a, active)
+                known.add(name)
+                results.append({**r, "filename": shown})
+            except Exception as err:
+                results.append({"filename": shown, "hasImage": False, "status": "error", "error": str(err)})
+    for root, dirs, files in os.walk(drop, topdown=False):      # sous-dossiers vidés : retirés, import/ reste
+        if root != drop and not os.listdir(root):
+            try:
+                os.rmdir(root)
+            except OSError:
+                pass
+    return results
 
 
 def _align_active_map(inst) -> str | None:
@@ -384,7 +429,7 @@ def _scan_import(inst) -> dict:
     existing = {r["filename"] for r in rows}
     # Cartes importées par une version précédente sans map_id : un nouvel import le complète.
     missing_map_id = {r["filename"]: r["id"] for r in rows if r["type"] == "map" and not r["map_id"]}
-    results: list[dict] = []
+    results: list[dict] = _import_dropped(inst, existing)
     for sub, active, key in (("Client", True, "client"), ("inactive_mod", False, "inactive_mod"),
                              ("inactive_map", False, "inactive_map")):
         directory = os.path.join(rp, sub)

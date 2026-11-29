@@ -8,6 +8,11 @@ dernière entrée de ce fichier.
 
 ### Modifications
 
+- Migration d'un serveur géré à la main : un dossier d'arrivée `Resources/import/`
+  (créé par l'installation, au démarrage et à l'ajout d'un serveur). On y copie
+  tous ses mods, sous-dossiers compris ; « Run import » crée chaque entrée (nom,
+  type, image, métadonnées) et range chaque fichier à sa place. Un nom déjà pris
+  ou une archive illisible reste dans `import/`, rien n'est écrasé.
 - La police du panel (Archivo) est servie par le panel lui-même : plus aucun appel
   à Google Fonts, ni depuis la page publique ni depuis l'administration.
 
