@@ -185,7 +185,7 @@ def validate(name: str, port: Any, auth_key: str, instances: list[InstanceConfig
         raise ValueError(f"Le port {port} est déjà utilisé par un autre serveur")
     auth_key = str(auth_key or "").strip()
     if not AUTH_KEY_RE.match(auth_key):
-        raise ValueError("Clé AuthKey invalide (lettres, chiffres et tirets, à créer sur keymaster.beammp.com)")
+        raise ValueError("Clé AuthKey invalide (lettres, chiffres et tirets, à créer sur accounts.beammp.com/app/keymaster)")
     return name, port, auth_key
 
 

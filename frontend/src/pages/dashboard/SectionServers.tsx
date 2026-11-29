@@ -146,7 +146,7 @@ export function SectionServers({ onChanged }: { onChanged: () => void }) {
                 onChange={e => setAuthKey(e.target.value)} required />
               <p className="text-[11px] text-zinc-500 mt-1">
                 {t('servers_key_hint')}{' '}
-                <a href="https://keymaster.beammp.com" target="_blank" rel="noreferrer" className="underline">keymaster.beammp.com</a>
+                <a href="https://accounts.beammp.com/app/keymaster" target="_blank" rel="noreferrer" className="underline">accounts.beammp.com/app/keymaster</a>
               </p>
             </div>
             <button type="submit" className="btn-accent" disabled={busy}>

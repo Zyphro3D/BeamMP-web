@@ -87,7 +87,7 @@ Gestion des mods, cartes, configuration, logs et joueurs.
    complémentaires » → « Exécuter quand même ».)
 3. L'assistant demande le dossier du serveur BeamMP — il peut télécharger
    BeamMP-Server pour vous —, la clé d'authentification BeamMP
-   ([keymaster.beammp.com](https://keymaster.beammp.com/), obligatoire : le
+   ([accounts.beammp.com/app/keymaster](https://accounts.beammp.com/app/keymaster), obligatoire : le
    serveur ne démarre pas sans) et votre compte administrateur.
 
 Ensuite :
@@ -155,7 +155,7 @@ Le script fait tout ce qui est décrit plus bas à la main :
 
 Options : `--dir DOSSIER` (défaut `/opt/beammp-panel`), `--server-dir DOSSIER`
 (défaut `DOSSIER/beammp-server`), `--auth-key CLÉ` (clé du serveur sur
-[keymaster.beammp.com](https://keymaster.beammp.com)), `--version vX.Y.Z`,
+[accounts.beammp.com/app/keymaster](https://accounts.beammp.com/app/keymaster)), `--version vX.Y.Z`,
 `--yes` (installe Docker sans poser la question).
 
 Sans clé AuthKey, le panel fonctionne mais BeamMP-Server attend sa clé :
@@ -323,7 +323,7 @@ Puis redémarrer : `docker compose up -d`
 
 Onglet *Serveurs* du tableau de bord, réservé au SuperAdmin : **Ajouter un
 serveur** demande un nom, un port (le suivant libre est proposé) et une clé
-AuthKey ([keymaster.beammp.com](https://keymaster.beammp.com), une clé par
+AuthKey ([accounts.beammp.com/app/keymaster](https://accounts.beammp.com/app/keymaster), une clé par
 serveur). Le serveur démarre aussitôt et apparaît partout dans le panel
 (mods, cartes, joueurs, journal) et sur la page publique, qui liste tous les
 serveurs. Rien n'est à écrire dans `.env` ni dans `docker-compose.yml`.

@@ -94,7 +94,7 @@ export function Setup() {
                 <input className="input w-full font-mono text-xs" value={authKey} onChange={e => setAuthKey(e.target.value)} autoComplete="off" required />
                 <span className="block text-[11px] text-zinc-500 mt-1">
                   {t('setup_authkey_hint')}{' '}
-                  <a href="https://keymaster.beammp.com/" target="_blank" rel="noopener noreferrer" className="text-accent underline">keymaster.beammp.com</a>
+                  <a href="https://accounts.beammp.com/app/keymaster" target="_blank" rel="noopener noreferrer" className="text-accent underline">accounts.beammp.com/app/keymaster</a>
                 </span>
               </label>
             </fieldset>

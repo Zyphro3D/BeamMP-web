@@ -18,7 +18,7 @@
 #
 # Options : --dir DOSSIER         dossier d'installation (défaut : /opt/beammp-panel)
 #           --server-dir DOSSIER  dossier de BeamMP-Server (défaut : DOSSIER/beammp-server)
-#           --auth-key CLÉ        clé AuthKey du serveur (https://keymaster.beammp.com)
+#           --auth-key CLÉ        clé AuthKey du serveur (https://accounts.beammp.com/app/keymaster)
 #           --version vX.Y.Z      version à installer (défaut : la dernière release)
 #           --base URL            autre dossier de releases (tests) ; la signature reste exigée
 #           --yes                 installe Docker sans poser la question s'il manque
@@ -303,7 +303,7 @@ run_user() {
     printf '%s' "$u"
 }
 
-# AuthKey : clé du serveur sur keymaster.beammp.com (BeamMP-Server s'arrête sans elle)
+# AuthKey : clé du serveur sur accounts.beammp.com/app/keymaster (BeamMP-Server s'arrête sans elle)
 valid_key() { printf '%s' "$1" | grep -qE '^[A-Za-z0-9-]{8,100}$'; }
 if [ -n "$AUTH_KEY" ] && ! valid_key "$AUTH_KEY"; then die "Clé AuthKey au format inattendu"; fi
 
@@ -401,7 +401,7 @@ if [ "$FIRST_INSTALL" -eq 1 ]; then
     RUN_USER="$(run_user)"
     install_server "$RUN_USER"
     if [ -z "$AUTH_KEY" ] && [ -r /dev/tty ] && [ "$YES" -eq 0 ]; then
-        printf 'Clé AuthKey du serveur (https://keymaster.beammp.com), Entrée pour plus tard : ' > /dev/tty
+        printf 'Clé AuthKey du serveur (https://accounts.beammp.com/app/keymaster), Entrée pour plus tard : ' > /dev/tty
         read -r AUTH_KEY < /dev/tty || AUTH_KEY=""
         if [ -n "$AUTH_KEY" ] && ! valid_key "$AUTH_KEY"; then warn "Clé au format inattendu : ignorée"; AUTH_KEY=""; fi
     fi

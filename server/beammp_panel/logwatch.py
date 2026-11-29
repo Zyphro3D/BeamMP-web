@@ -43,13 +43,13 @@ CONTROL_RE = re.compile("[\x00-\x1f\x7f]")
 CRITICAL_PATTERNS = [{
     "type": "auth_key_missing",
     "re": re.compile(r"No AuthKey specified", re.I),
-    "hint": ("Aucune clé AuthKey : BeamMP-Server refuse de démarrer. Créez une clé sur https://keymaster.beammp.com/ "
+    "hint": ("Aucune clé AuthKey : BeamMP-Server refuse de démarrer. Créez une clé sur https://accounts.beammp.com/app/keymaster "
              "puis mettez-la dans ServerConfig.toml (ligne AuthKey) et redémarrez le serveur."),
 }, {
     "type": "auth_key_invalid",
     "re": re.compile(r"Backend REFUSED the auth key\.\s*(.*)", re.I),
     "hint": ("Clé AuthKey invalide ou expirée — le serveur est invisible dans la liste BeamMP officielle "
-             "(le direct-connect reste possible). Générer une nouvelle clé sur https://keymaster.beammp.com/ "
+             "(le direct-connect reste possible). Générer une nouvelle clé sur https://accounts.beammp.com/app/keymaster "
              "puis la reporter dans Configuration."),
 }]
 
