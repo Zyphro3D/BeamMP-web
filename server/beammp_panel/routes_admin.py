@@ -429,7 +429,9 @@ def _scan_import(inst) -> dict:
     existing = {r["filename"] for r in rows}
     # Cartes importées par une version précédente sans map_id : un nouvel import le complète.
     missing_map_id = {r["filename"]: r["id"] for r in rows if r["type"] == "map" and not r["map_id"]}
+    before = set(existing)
     results: list[dict] = _import_dropped(inst, existing)
+    dropped = existing - before                     # déjà comptés : le passage sur Client/ ne les redit pas
     for sub, active, key in (("Client", True, "client"), ("inactive_mod", False, "inactive_mod"),
                              ("inactive_map", False, "inactive_map")):
         directory = os.path.join(rp, sub)
@@ -443,6 +445,8 @@ def _scan_import(inst) -> dict:
                              [map_id, missing_map_id.pop(filename), inst.id])
                     results.append({"filename": filename, "hasImage": False, "status": "updated", "mapId": map_id})
                     continue
+            if filename in dropped:
+                continue
             if filename in existing:
                 results.append({"filename": filename, "hasImage": False, "status": "skipped"})
                 continue

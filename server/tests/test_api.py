@@ -283,6 +283,8 @@ def test_scan_import_drop_folder(admin, env):
     assert by["import/taken.zip"]["status"] == "skipped"        # même nom qu'un fichier du serveur : laissé en place
     assert by["taken.zip"]["status"] == "imported"              # celui de Client/, importé par le scan habituel
     assert rep["activeMap"] == "utah_x"
+    names = [r["filename"].rsplit("/", 1)[-1] for r in rep["results"] if r["status"] != "skipped"]
+    assert len(names) == len(set(names)) and "dynamo.zip" not in [r["filename"] for r in rep["results"]]  # une ligne par fichier
 
     mods = {m["filename"]: m for m in admin.get("/api/i/default/mods").json()}
     assert mods["dynamo.zip"]["active"] and mods["pack.pak"]["active"]
