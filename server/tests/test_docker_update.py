@@ -145,6 +145,25 @@ def test_install_sh_keeps_its_version_variable():
     assert not re.search(r"^\s*(\.|source)\s+/etc/os-release", text, re.M)
 
 
+def test_install_sh_rollback_leaves_data_folders_out():
+    """La sauvegarde du retour arrière ne prend que le code : un dossier de données monté par
+    docker-compose.yml (mods de servers/, bibliotheque/…) y serait compressé à chaque mise à jour
+    (des Go, une heure en 3.5.1) puis réécrit par-dessus les mods ajoutés entre-temps."""
+    text = (ROOT / "install.sh").read_text()
+    tar = re.search(r'tar -C "\$DIR" (.*?)-czf "\$DIR/\.rollback/code\.tgz"', text, re.S).group(1)
+    excluded = set(re.findall(r"--exclude=\./([\w.-]+)", tar))
+    mounted = set(re.findall(r"^\s+- \./([\w.-]+):", (ROOT / "docker-compose.yml").read_text(), re.M))
+    assert mounted and mounted <= excluded, mounted - excluded
+
+
+def test_install_sh_downloads_have_a_time_limit():
+    """Un curl sans délai maximal laisse la mise à jour sur « Téléchargement » jusqu'à TimeoutStartSec."""
+    text = (ROOT / "install.sh").read_text()
+    calls = [l for l in text.splitlines() if re.search(r"\bcurl -fsSL\b", l)
+             and not l.lstrip().startswith("#") and "get.docker.com" not in l]
+    assert calls and all("--max-time" in l for l in calls), calls
+
+
 def test_install_sh_unzips_with_fresh_dates():
     """Les fichiers copiés doivent être datés de maintenant : BuildKit ne renvoie au build que les
     fichiers dont la taille ou la date change (VERSION de même longueur sinon resté l'ancien)."""

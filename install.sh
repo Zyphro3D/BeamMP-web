@@ -189,9 +189,9 @@ BASE="${BASE%/}"
 case "$BASE" in https://*|http://127.0.0.1[:/]*|http://localhost[:/]*|file:///*) ;; *) die "Adresse de release refusée : $BASE" ;; esac
 
 say "Téléchargement du manifeste ($BASE)"
-curl -fsSL --max-filesize 262144 -o "$TMP/latest-stable.json" "$BASE/latest-stable.json" \
+curl -fsSL --connect-timeout 20 --max-time 900 --max-filesize 262144 -o "$TMP/latest-stable.json" "$BASE/latest-stable.json" \
     || die "Manifeste introuvable : $BASE/latest-stable.json"
-curl -fsSL --max-filesize 4096 -o "$TMP/sig.b64" "$BASE/latest-stable.json.sig" \
+curl -fsSL --connect-timeout 20 --max-time 900 --max-filesize 4096 -o "$TMP/sig.b64" "$BASE/latest-stable.json.sig" \
     || die "Signature du manifeste introuvable"
 status verify "Vérification de la signature"
 printf '%s\n' "$PUBKEY_PEM" > "$TMP/pub.pem"
@@ -226,7 +226,7 @@ case "$M_URL" in "https://github.com/$REPO/releases/download/$VERSION/$M_NAME"|"
 
 say "Téléchargement du panel $VERSION"
 status download "Téléchargement de $VERSION"
-curl -fsSL --max-filesize "$M_SIZE" -o "$TMP/panel.zip" "$M_URL" || die "Téléchargement impossible"
+curl -fsSL --connect-timeout 20 --max-time 900 --max-filesize "$M_SIZE" -o "$TMP/panel.zip" "$M_URL" || die "Téléchargement impossible"
 [ "$(stat -c %s "$TMP/panel.zip")" = "$M_SIZE" ] && [ "$(sha256sum "$TMP/panel.zip" | cut -d' ' -f1)" = "$M_SHA" ] \
     || die "Empreinte SHA-256 de l'archive incorrecte : archive refusée"
 ok "Signature et empreinte vérifiées ($VERSION)"
@@ -256,7 +256,7 @@ if [ "$FIRST_INSTALL" -eq 0 ] && [ -n "$APP_CID" ]; then
     mkdir -p "$DIR/.rollback"
     tar -C "$DIR" --exclude=./.env --exclude=./.git --exclude=./backups --exclude=./update \
         --exclude=./.rollback --exclude=./update.log --exclude=./beammp-server --exclude=./data \
-        --exclude=./frontend/node_modules -czf "$DIR/.rollback/code.tgz" .
+        --exclude=./servers --exclude=./bibliotheque --exclude=./frontend/node_modules -czf "$DIR/.rollback/code.tgz" .
     APP_IMAGE="$(docker inspect --format '{{.Config.Image}}' "$APP_CID")"
     # Un tag garde l'image en place : sans lui, elle serait effacée dès qu'aucun conteneur ne
     # l'utilise (par le nom, que « docker tag » accepte aussi avec le stockage containerd).
@@ -350,7 +350,7 @@ install_server() {
     mkdir -p "$SERVER_DIR/Resources/Client" "$SERVER_DIR/Resources/Server" "$SERVER_DIR/Resources/import"
     if [ ! -x "$SERVER_DIR/BeamMP-Server" ]; then
         say "Téléchargement de BeamMP-Server ($ASSET)"
-        read -r S_URL S_SHA < <(curl -fsSL "https://api.github.com/repos/BeamMP/BeamMP-Server/releases/latest" \
+        read -r S_URL S_SHA < <(curl -fsSL --connect-timeout 20 --max-time 60 "https://api.github.com/repos/BeamMP/BeamMP-Server/releases/latest" \
             | python3 -I -c '
 import json, sys
 name = sys.argv[1]
@@ -363,7 +363,7 @@ else:
     sys.exit("pas de binaire " + name + " ; disponibles : " + ", ".join(linux))
 ' "$ASSET") || die "BeamMP-Server introuvable pour ce système ($ASSET)"
         case "$S_URL" in https://github.com/BeamMP/BeamMP-Server/releases/download/*) ;; *) die "Adresse inattendue : $S_URL" ;; esac
-        curl -fsSL --max-filesize 209715200 -o "$TMP/BeamMP-Server" "$S_URL" || die "Téléchargement de BeamMP-Server impossible"
+        curl -fsSL --connect-timeout 20 --max-time 900 --max-filesize 209715200 -o "$TMP/BeamMP-Server" "$S_URL" || die "Téléchargement de BeamMP-Server impossible"
         [ "$(sha256sum "$TMP/BeamMP-Server" | cut -d' ' -f1)" = "$S_SHA" ] || die "Empreinte de BeamMP-Server incorrecte"
         install -m 755 "$TMP/BeamMP-Server" "$SERVER_DIR/BeamMP-Server"
         ok "BeamMP-Server installé (empreinte confirmée par GitHub)"

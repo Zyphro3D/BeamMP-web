@@ -4,6 +4,16 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/).
 `X-BeamMP-Panel-Version` (header HTTP sur chaque réponse API) reflète la
 dernière entrée de ce fichier.
 
+## [À venir]
+
+### Corrections
+
+- Linux : la mise à jour depuis le panel ne reste plus bloquée sur « Téléchargement ».
+  Sa sauvegarde de retour arrière ne prend plus que le code : les mods de `servers/`
+  et de `bibliotheque/` n'y sont plus compressés (une heure avec un gros catalogue),
+  et un retour arrière ne réécrit plus d'anciennes copies par-dessus les mods ajoutés
+  entre-temps. Les téléchargements de l'installation ont un délai maximal.
+
 ## [3.5.1] — 2026-11-29
 
 ### Modifications
