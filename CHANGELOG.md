@@ -13,6 +13,10 @@ dernière entrée de ce fichier.
 
 ### Corrections
 
+- Cohérence : « Corriger » (et « Tout corriger ») sur un fichier orphelin l'importe
+  au lieu de le supprimer. Un serveur géré à la main garde tous ses mods ; une
+  archive illisible est signalée et laissée en place.
+- Scan & Import prend aussi les fichiers `.pak`, comme l'envoi.
 - Les miniatures des aperçus dont le nom contient une virgule, une espace ou un
   accent (« Cote_Est,_USA.webp ») s'affichent à nouveau sur la page publique et
   dans le catalogue, au lieu d'une image cassée.

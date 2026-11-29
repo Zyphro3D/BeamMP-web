@@ -217,8 +217,9 @@ def _scan_consistency(inst) -> dict:
             if filename not in referenced_files:
                 issues.append({"id": f"orphan_{'client' if location == 'client' else location}_{filename}",
                                "type": "orphan_file", "severity": "warning",
-                               "description": f"Fichier orphelin dans {label}/ : {filename} (non référencé en BDD)",
-                               "fix": "delete_orphan_file", "meta": {"filename": filename, "location": location}})
+                               "description": f"Fichier orphelin dans {label}/ : {filename} (non référencé en BDD ; "
+                                              "Corriger l'importe, il n'est jamais supprimé)",
+                               "fix": "import_orphan_file", "meta": {"filename": filename, "location": location}})
     for img in sorted(images):
         if img not in referenced_images:
             issues.append({"id": f"orphan_image_{img}", "type": "orphan_image", "severity": "warning",
@@ -297,11 +298,26 @@ async def consistency_fix(request: Request):
             # Un lien vers la bibliothèque (ou cassé) : seul le lien part, jamais le zip qu'il vise
             os.unlink(link)
             return ok({"fixed": True, "action": fix, "filename": name})
-        path = resolve_within(os.path.join(rp, sub), name)
-        if not path:
+        if not resolve_within(os.path.join(rp, sub), name):
             raise ApiError(400, "Invalid path")
-        delete_file(path)
-        return ok({"fixed": True, "action": fix, "filename": name})
+        # Un vrai fichier n'est jamais supprimé par la cohérence (mods d'un serveur géré à la main) : on l'importe.
+        raise ApiError(409, "Ce fichier n'est pas un lien : il s'importe (import_orphan_file), il ne se supprime pas")
+    if fix == "import_orphan_file":
+        sub = {"client": "Client", "inactive_mod": "inactive_mod", "inactive_map": "inactive_map"}.get(meta.get("location"))
+        if not sub:
+            raise ApiError(400, f"Unknown location: {meta.get('location')}")
+        name = safe_basename(meta.get("filename"))
+        directory = os.path.join(rp, sub)
+        if not name or not name.lower().endswith(MOD_EXTENSIONS) or not resolve_within(directory, name) \
+                or os.path.islink(os.path.join(directory, name)):
+            raise ApiError(400, "Invalid filename")
+        if db().one("SELECT id FROM mods WHERE instance_id = ? AND filename = ?", [inst.id, name]):
+            return ok({"fixed": True, "action": fix, "filename": name})
+        try:
+            r = await run_in_threadpool(_import_file, inst, directory, name, meta["location"], sub == "Client")
+        except Exception as err:
+            raise ApiError(422, f"{name} : archive illisible, laissée en place ({err})")
+        return ok({"fixed": True, "action": fix, "filename": name, "name": r["name"], "type": r["type"]})
     if fix == "delete_orphan_image":
         name = safe_basename(meta.get("image"))
         if not name:
@@ -327,6 +343,26 @@ def _zip_level_id(path: str) -> str | None:
     return map_id if map_id and valid_map_id(map_id) else None
 
 
+MOD_EXTENSIONS = (".zip", ".pak")
+
+
+def _import_file(inst, directory: str, filename: str, key: str, active: bool) -> dict:
+    """Crée l'entrée en base d'un zip/pak posé à la main (nom, type, image, métadonnées) et le range."""
+    base = os.path.splitext(filename)[0]
+    a = analyze_zip(os.path.join(directory, filename), key, C.config.images_path, base, inst.id)
+    map_id = a["mapId"] if a["mapId"] and valid_map_id(a["mapId"]) else None
+    db().run(
+        "INSERT OR IGNORE INTO mods (instance_id, name, type, filename, image, active, map_id, metadata, created_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [inst.id, a["name"], a["type"], filename, a["imageFilename"], int(active), map_id,
+         dumps(a["metadata"]), now_iso()])
+    row = db().one("SELECT * FROM mods WHERE instance_id = ? AND filename = ?", [inst.id, filename])
+    if row:
+        library.place(inst, row, active)    # dans la bibliothèque, lié dans Client/ s'il est actif
+    return {"filename": filename, "name": a["name"], "type": a["type"], "active": active,
+            "hasImage": bool(a["imageFilename"]), "status": "imported"}
+
+
 def _scan_import(inst) -> dict:
     rp = inst.beammp.resources_path
     rows = db().all("SELECT id, filename, type, map_id FROM mods WHERE instance_id = ?", [inst.id])
@@ -339,7 +375,7 @@ def _scan_import(inst) -> dict:
         directory = os.path.join(rp, sub)
         if not os.path.isdir(directory):
             continue
-        for filename in sorted(f for f in os.listdir(directory) if f.lower().endswith(".zip")):
+        for filename in sorted(f for f in os.listdir(directory) if f.lower().endswith(MOD_EXTENSIONS)):
             if filename in missing_map_id:
                 map_id = _zip_level_id(os.path.join(directory, filename))
                 if map_id:
@@ -351,20 +387,8 @@ def _scan_import(inst) -> dict:
                 results.append({"filename": filename, "hasImage": False, "status": "skipped"})
                 continue
             try:
-                base = filename[:-4]
-                a = analyze_zip(os.path.join(directory, filename), key, C.config.images_path, base, inst.id)
-                map_id = a["mapId"] if a["mapId"] and valid_map_id(a["mapId"]) else None
-                db().run(
-                    "INSERT OR IGNORE INTO mods (instance_id, name, type, filename, image, active, map_id, metadata, created_at) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    [inst.id, a["name"], a["type"], filename, a["imageFilename"], int(active), map_id,
-                     dumps(a["metadata"]), now_iso()])
+                results.append(_import_file(inst, directory, filename, key, active))
                 existing.add(filename)
-                row = db().one("SELECT * FROM mods WHERE instance_id = ? AND filename = ?", [inst.id, filename])
-                if row:
-                    library.place(inst, row, active)    # dans la bibliothèque, lié dans Client/ s'il est actif
-                results.append({"filename": filename, "name": a["name"], "type": a["type"], "active": active,
-                                "hasImage": bool(a["imageFilename"]), "status": "imported"})
             except Exception as err:
                 results.append({"filename": filename, "hasImage": False, "status": "error", "error": str(err)})
     return {

@@ -367,16 +367,31 @@ def test_scan_import_and_consistency(admin, env):
     # désordre volontaire : fichier déplacé à la main, orphelins
     (env / "res" / "inactive_mod").mkdir(exist_ok=True)
     (env / "res" / "Client" / "loose_car.zip").rename(env / "res" / "inactive_mod" / "loose_car.zip")
-    (env / "res" / "Client" / "orphan.zip").write_bytes(b"PK\x03\x04")
+    (env / "res" / "Client" / "orphan.zip").write_bytes(vehicle_zip())
+    (env / "res" / "Client" / "orphan.pak").write_bytes(vehicle_zip())
     (Path(C.config.images_path) / "orphan.webp").write_bytes(b"x")
     report = admin.get("/api/admin/i/default/consistency").json()
     types = sorted(i["type"] for i in report["issues"])
-    assert types == ["orphan_file", "orphan_image", "wrong_location"]
-    assert report["summary"]["total"] == 3
+    assert types == ["orphan_file", "orphan_file", "orphan_image", "wrong_location"]
+    assert report["summary"]["total"] == 4
     for issue in report["issues"]:
         r = admin.post("/api/admin/i/default/consistency/fix", json={"fix": issue["fix"], "meta": issue["meta"]})
         assert r.json()["fixed"] is True, r.text
     assert admin.get("/api/admin/i/default/consistency").json()["issues"] == []
+    # « Corriger » un orphelin l'importe : entrée en base, jamais de suppression
+    noms = {m["filename"] for m in db().all("SELECT filename FROM mods WHERE instance_id = 'default'")}
+    assert {"orphan.zip", "orphan.pak"} <= noms
+
+    # archive illisible : erreur claire, fichier laissé en place
+    (env / "res" / "Client" / "casse.zip").write_bytes(b"PK\x03\x04")
+    issue = next(i for i in admin.get("/api/admin/i/default/consistency").json()["issues"]
+                 if i["meta"].get("filename") == "casse.zip")
+    r = admin.post("/api/admin/i/default/consistency/fix", json={"fix": issue["fix"], "meta": issue["meta"]})
+    assert r.status_code == 422 and (env / "res" / "Client" / "casse.zip").exists()
+    # l'ancienne action de suppression refuse un vrai fichier (page restée ouverte sur l'ancienne version)
+    r = admin.post("/api/admin/i/default/consistency/fix",
+                   json={"fix": "delete_orphan_file", "meta": {"filename": "casse.zip", "location": "client"}})
+    assert r.status_code == 409 and (env / "res" / "Client" / "casse.zip").exists()
     bad = admin.post("/api/admin/i/default/consistency/fix",
                      json={"fix": "delete_orphan_file", "meta": {"filename": "../ServerConfig.toml", "location": "client"}})
     assert bad.status_code == 400 and (env / "ServerConfig.toml").exists()
