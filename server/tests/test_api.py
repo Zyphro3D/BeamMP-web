@@ -99,6 +99,7 @@ def test_roles(client):
     assert client.get("/api/i/default/logs").status_code == 403
     assert client.patch("/api/i/default/config", json={"Name": "x"}).status_code == 403
     assert client.get("/api/admin/users").status_code == 403
+    assert client.get("/api/admin/i/default/plugins").status_code == 403
     client.cookies.clear()
     assert client.get("/api/i/default/mods").status_code == 401
 
@@ -294,6 +295,22 @@ def test_scan_import_drop_folder(admin, env):
     assert not (drop / "cars").exists() and not (drop / "maps").exists()
     assert admin.get("/api/admin/i/default/consistency").json()["summary"]["errors"] == 0
     assert admin.post("/api/admin/i/default/scan-import").json()["imported"] == 0
+
+
+def test_plugins_listed_read_only(admin, env):
+    """Plugins Lua d'un serveur géré à la main : listés, jamais modifiés (#4991)."""
+    plug = env / "res" / "Server" / "CobaltEssentials"
+    (plug / "lua").mkdir(parents=True)
+    (plug / "main.lua").write_text("print('hi')")
+    (plug / "lua" / "util.lua").write_text("--")
+    (plug / "config.json").write_text("{}")
+    (env / "res" / "inactive_plugins" / "Old").mkdir(parents=True)
+    rows = {p["name"]: p for p in admin.get("/api/admin/i/default/plugins").json()}
+    assert rows["CobaltEssentials"]["active"] and rows["CobaltEssentials"]["luaFiles"] == 2
+    assert rows["Old"]["active"] is False and rows["Old"]["luaFiles"] == 0
+    assert (plug / "main.lua").read_text() == "print('hi')"
+    admin.cookies.clear()
+    assert admin.get("/api/admin/i/default/plugins").status_code == 401
 
 
 def test_scan_import_backfills_missing_map_id(admin, env):

@@ -215,6 +215,8 @@ export const api = {
   // Admin — scan & import
   scanImport: (instanceId: string) =>
     request<ScanImportReport>(`/api/admin/i/${instanceId}/scan-import`, { method: 'POST' }),
+  serverPlugins: (instanceId: string) =>
+    request<ServerPlugin[]>(`/api/admin/i/${instanceId}/plugins`),
   analyzeExistingMods: (instanceId: string) =>
     request<AnalyzeExistingReport>(`/api/admin/i/${instanceId}/mods/analyze-existing`, { method: 'POST' }),
 
@@ -621,6 +623,14 @@ export interface ScanImportResult {
   status: 'imported' | 'updated' | 'skipped' | 'error'
   mapId?: string
   error?: string
+}
+
+export interface ServerPlugin {
+  name: string
+  active: boolean
+  luaFiles: number
+  sizeBytes: number
+  managedBy: string | null
 }
 
 export interface ScanImportReport {

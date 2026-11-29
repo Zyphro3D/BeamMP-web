@@ -1,6 +1,6 @@
-import { useState } from 'react'
-import { CheckCircle2, FolderInput, RotateCcw, Sparkles } from 'lucide-react'
-import { api, type AnalyzeExistingReport, type ScanImportReport } from '../../lib/api'
+import { useEffect, useState } from 'react'
+import { CheckCircle2, FileCode2, FolderInput, RotateCcw, Sparkles } from 'lucide-react'
+import { api, type AnalyzeExistingReport, type ScanImportReport, type ServerPlugin } from '../../lib/api'
 import { useI18n } from '../../context/I18nContext'
 
 export function SectionScanImport({ instanceId, onRefresh }: { instanceId: string; onRefresh: () => void }) {
@@ -12,6 +12,11 @@ export function SectionScanImport({ instanceId, onRefresh }: { instanceId: strin
   const [analyzing, setAnalyzing] = useState(false)
   const [analyzeReport, setAnalyzeReport] = useState<AnalyzeExistingReport | null>(null)
   const [analyzeError, setAnalyzeError] = useState('')
+  const [plugins, setPlugins] = useState<ServerPlugin[] | null>(null)
+
+  useEffect(() => {
+    api.serverPlugins(instanceId).then(setPlugins).catch(() => setPlugins(null))
+  }, [instanceId])
 
   const runScan = async () => {
     setScanning(true)
@@ -168,6 +173,37 @@ export function SectionScanImport({ instanceId, onRefresh }: { instanceId: strin
           </p>
         )}
       </div>
+
+      {plugins && (
+        <div className="card p-5 space-y-3">
+          <div className="flex items-start gap-3">
+            <FileCode2 size={20} className="text-accent mt-0.5 shrink-0" />
+            <div>
+              <h2 className="font-semibold text-sm">{t('plugins_title')}</h2>
+              <p className="text-xs text-zinc-500 mt-1">{t('plugins_desc')}</p>
+            </div>
+          </div>
+          {plugins.length === 0 ? (
+            <p className="text-xs text-zinc-500">{t('plugins_none')}</p>
+          ) : (
+            <table className="w-full text-xs">
+              <tbody>
+                {plugins.map(p => (
+                  <tr key={`${p.active}-${p.name}`} className="border-b border-surface-border/50 last:border-0">
+                    <td className="py-2 pr-3 font-mono text-zinc-400">{p.name}</td>
+                    <td className="py-2 pr-3 text-zinc-500">{t('plugins_lua_files').replace('{n}', String(p.luaFiles))}</td>
+                    <td className="py-2 pr-3 text-zinc-500">{(p.sizeBytes / 1024 / 1024).toFixed(1)} MB</td>
+                    <td className={`py-2 ${p.active ? 'text-green-400' : 'text-zinc-500'}`}>
+                      {p.active ? t('plugins_active') : t('plugins_parked')}
+                      {p.managedBy && ` · ${p.managedBy}`}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
     </div>
   )
 }

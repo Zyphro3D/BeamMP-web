@@ -463,6 +463,41 @@ def _scan_import(inst) -> dict:
     }
 
 
+def _plugins(inst) -> list[dict]:
+    """Plugins Lua du serveur (Resources/Server/<dossier>/), en lecture seule : un serveur géré à la main y a souvent
+    les siens, BeamMP-Server les charge tels quels. Ceux que le panel a rangés (inactive_plugins/) sont listés aussi."""
+    rp = inst.beammp.resources_path
+    found: list[dict] = []
+    for base, active in (("Server", True), ("inactive_plugins", False)):
+        root = os.path.join(rp, base)
+        try:
+            entries = sorted(e for e in os.scandir(root) if e.is_dir(follow_symlinks=False))
+        except OSError:
+            continue
+        for e in entries:
+            lua, size = 0, 0
+            for dirpath, dirs, files in os.walk(e.path):
+                dirs[:] = [d for d in dirs if not os.path.islink(os.path.join(dirpath, d))]
+                for f in files:
+                    fp = os.path.join(dirpath, f)
+                    if os.path.islink(fp):
+                        continue
+                    lua += f.lower().endswith(".lua")
+                    try:
+                        size += os.path.getsize(fp)
+                    except OSError:
+                        pass
+            found.append({"name": e.name, "active": active, "luaFiles": lua, "sizeBytes": size,
+                          "managedBy": "BeamNG.Earth" if e.name == "BeamNGEarth" else None})
+    return found
+
+
+async def plugins(request: Request):
+    require_admin(request)
+    inst = instance_or_404(request.path_params["instanceId"])
+    return ok(await run_in_threadpool(_plugins, inst))
+
+
 async def scan_import(request: Request):
     require_admin(request)
     inst = instance_or_404(request.path_params["instanceId"])
@@ -510,5 +545,6 @@ routes = [
     Route("/api/admin/i/{instanceId}/consistency", consistency),
     Route("/api/admin/i/{instanceId}/consistency/fix", consistency_fix, methods=["POST"]),
     Route("/api/admin/i/{instanceId}/scan-import", scan_import, methods=["POST"]),
+    Route("/api/admin/i/{instanceId}/plugins", plugins),
     Route("/api/admin/i/{instanceId}/mods/analyze-existing", analyze_existing, methods=["POST"]),
 ]
