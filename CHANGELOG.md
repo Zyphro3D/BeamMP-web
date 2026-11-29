@@ -12,7 +12,11 @@ dernière entrée de ce fichier.
   (créé par l'installation, au démarrage et à l'ajout d'un serveur). On y copie
   tous ses mods, sous-dossiers compris ; « Run import » crée chaque entrée (nom,
   type, image, métadonnées) et range chaque fichier à sa place. Un nom déjà pris
-  ou une archive illisible reste dans `import/`, rien n'est écrasé.
+  ou une archive illisible reste dans `import/`, rien n'est écrasé. Le rapport dit
+  pourquoi une ligne est ignorée ou en erreur, dans la langue du panel.
+- Nom des mods importés : le titre du dépôt BeamNG ou de la carte quand l'archive
+  le contient, sinon un nom de fichier lisible (« Earthng Midi Pyrenees Area » au
+  lieu de « earthng midi pyrenees area ad2d14f1cdeab8da »).
 - La page Scan & Import liste les plugins Lua du serveur (`Resources/Server/`), en
   lecture seule : ceux d'un ancien serveur se copient tels quels.
 - La police du panel (Archivo) est servie par le panel lui-même : plus aucun appel

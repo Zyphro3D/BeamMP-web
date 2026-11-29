@@ -369,6 +369,12 @@ def _register(inst, filename: str, a: dict, active: bool) -> dict:
             "hasImage": bool(a["imageFilename"]), "status": "imported"}
 
 
+def _import_error(err: Exception) -> dict:
+    """Ligne d'erreur du rapport : `reason` est traduit par l'interface, `error` garde le texte brut pour le support."""
+    reason = "bad_archive" if isinstance(err, (zipfile.BadZipFile, EOFError)) else "unreadable"
+    return {"hasImage": False, "status": "error", "reason": reason, "error": str(err)}
+
+
 def _import_dropped(inst, known: set[str]) -> list[dict]:
     """Vide Resources/import/ (sous-dossiers compris) : chaque zip/pak est analysé, déplacé là où son type le veut et
     enregistré. Véhicules et mods arrivent actifs (ils l'étaient sur l'ancien serveur), les cartes rangées (la carte de
@@ -387,7 +393,7 @@ def _import_dropped(inst, known: set[str]) -> list[dict]:
             taken = name in known or any(os.path.lexists(os.path.join(rp, d, name or ""))
                                          for d in ("Client", "inactive_mod", "inactive_map"))
             if not name or taken:
-                results.append({"filename": shown, "hasImage": False, "status": "skipped"})
+                results.append({"filename": shown, "hasImage": False, "status": "skipped", "reason": "exists"})
                 continue
             try:
                 a = analyze_zip(path, "inactive_mod", C.config.images_path, os.path.splitext(name)[0], inst.id)
@@ -399,7 +405,7 @@ def _import_dropped(inst, known: set[str]) -> list[dict]:
                 known.add(name)
                 results.append({**r, "filename": shown})
             except Exception as err:
-                results.append({"filename": shown, "hasImage": False, "status": "error", "error": str(err)})
+                results.append({"filename": shown, **_import_error(err)})
     for root, dirs, files in os.walk(drop, topdown=False):      # sous-dossiers vidés : retirés, import/ reste
         if root != drop and not os.listdir(root):
             try:
@@ -448,13 +454,13 @@ def _scan_import(inst) -> dict:
             if filename in dropped:
                 continue
             if filename in existing:
-                results.append({"filename": filename, "hasImage": False, "status": "skipped"})
+                results.append({"filename": filename, "hasImage": False, "status": "skipped", "reason": "known"})
                 continue
             try:
                 results.append(_import_file(inst, directory, filename, key, active))
                 existing.add(filename)
             except Exception as err:
-                results.append({"filename": filename, "hasImage": False, "status": "error", "error": str(err)})
+                results.append({"filename": filename, **_import_error(err)})
     active_map = _align_active_map(inst) if any(r.get("type") == "map" for r in results) else None
     return {
         "activeMap": active_map,

@@ -426,8 +426,15 @@ def analyze_contents(zf: zipfile.ZipFile, type_: str) -> dict[str, Any] | None:
         return None
 
 
+_HASH_WORD = re.compile(r"^(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{8,}$", re.I)
+
+
 def clean_filename(name: str) -> str:
-    return re.sub(r"\s+", " ", re.sub(r"[_-]+", " ", name)).strip()
+    """Nom lisible tiré du nom de fichier : séparateurs en espaces, empreintes (ad2d14f1cdeab8da) retirées,
+    majuscule à chaque mot d'un nom tout en minuscules (« earthng_polygon » -> « Earthng Polygon »)."""
+    words = [w for w in re.sub(r"[_-]+", " ", name).split() if not _HASH_WORD.match(w)]
+    text = " ".join(words) or name.strip()
+    return " ".join(w[:1].upper() + w[1:] for w in text.split()) if text == text.lower() else text
 
 
 def detect_type(names: list[str], default: str) -> str:
@@ -456,6 +463,13 @@ def analyze_zip(path: str, default_dir: str, images_dir: str, base_name: str, in
                     name = n
         image = extract_preview(zf, images_dir, base_name, instance_id)
         metadata = analyze_contents(zf, type_)
+        if type_ == "map" and _label(((metadata or {}).get("map") or {}).get("title")):
+            name = _label(metadata["map"]["title"])
+        repo = next((n for n in names if re.match(r"^mod_info/[^/]+/info\.json$", n, re.I)), None)
+        if repo:                                        # titre du dépôt BeamNG : le vrai nom public du mod
+            data = _read_json(zf, zf.getinfo(repo))
+            if data and _label(data.get("title")):
+                name = _label(data["title"])
         map_id = level_id(names) if type_ == "map" else None
     return {"name": name, "type": type_, "imageFilename": image, "metadata": metadata, "mapId": map_id}
 

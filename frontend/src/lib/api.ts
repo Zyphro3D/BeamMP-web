@@ -622,6 +622,8 @@ export interface ScanImportResult {
   hasImage: boolean
   status: 'imported' | 'updated' | 'skipped' | 'error'
   mapId?: string
+  /** exists | known (ignoré), bad_archive | unreadable (erreur) : traduit par l'interface */
+  reason?: 'exists' | 'known' | 'bad_archive' | 'unreadable'
   error?: string
 }
 

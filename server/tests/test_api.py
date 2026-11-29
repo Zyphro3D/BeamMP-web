@@ -279,8 +279,9 @@ def test_scan_import_drop_folder(admin, env):
     assert by["import/cars/old/dynamo.zip"]["status"] == "imported" and by["import/cars/old/dynamo.zip"]["type"] == "vehicle"
     assert by["import/cars/pack.pak"]["status"] == "imported"
     assert by["import/maps/utah.zip"]["type"] == "map"
-    assert by["import/broken.zip"]["status"] == "error"
+    assert by["import/broken.zip"]["status"] == "error" and by["import/broken.zip"]["reason"] == "bad_archive"
     assert by["import/taken.zip"]["status"] == "skipped"        # même nom qu'un fichier du serveur : laissé en place
+    assert by["import/taken.zip"]["reason"] == "exists"
     assert by["taken.zip"]["status"] == "imported"              # celui de Client/, importé par le scan habituel
     assert rep["activeMap"] == "utah_x"
     names = [r["filename"].rsplit("/", 1)[-1] for r in rep["results"] if r["status"] != "skipped"]

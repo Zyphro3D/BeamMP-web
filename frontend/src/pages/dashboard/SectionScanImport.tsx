@@ -137,7 +137,11 @@ export function SectionScanImport({ instanceId, onRefresh }: { instanceId: strin
                       </td>
                       <td className={`p-3 font-medium ${statusColor(r.status)}`}>
                         {t(`import_status_${r.status}`)}
-                        {r.error && <span className="ml-1 text-red-400/70 font-normal">({r.error})</span>}
+                        {r.reason
+                          ? <span className={`block font-normal ${r.status === 'error' ? 'text-red-400/70' : 'text-zinc-500'}`} title={r.error}>
+                              {t(`import_reason_${r.reason}`)}
+                            </span>
+                          : r.error && <span className="ml-1 text-red-400/70 font-normal">({r.error})</span>}
                       </td>
                     </tr>
                   ))}
