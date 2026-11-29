@@ -624,6 +624,7 @@ export interface ScanImportResult {
 }
 
 export interface ScanImportReport {
+  activeMap?: string | null
   imported: number
   updated?: number
   skipped: number

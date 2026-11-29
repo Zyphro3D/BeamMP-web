@@ -239,6 +239,7 @@
   "import_status_skipped": "Ignorado (já existe)",
   "import_status_updated": "Completado (ID do mapa adicionado)",
   "import_status_error": "Erro",
+  "import_active_map": "Mapa ativo, segundo Map = no ServerConfig.toml: {map}. Os outros mapas são guardados.",
   "cookie_title": "Cookies",
   "cookie_desc": "Este site utiliza cookies essenciais para a sessão. Nenhum dado é partilhado com terceiros.",
   "cookie_accept": "Aceitar",

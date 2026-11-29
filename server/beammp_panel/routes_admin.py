@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import zipfile
 
 from starlette.concurrency import run_in_threadpool
@@ -12,9 +13,9 @@ from starlette.routing import Route
 from . import config as C
 from .analyzer import analyze_metadata, analyze_zip, level_id
 from .db import db, dumps, now_iso
-from .modstate import valid_map_id
+from .modstate import activate_map, valid_map_id
 from . import library
-from .files import (delete_file, list_files, resolve_within, safe_basename)
+from .files import (delete_file, list_files, read_text, resolve_within, safe_basename)
 from .security import ApiError, hash_password, require_admin, require_auth, require_superadmin, revoke_tokens
 from .web import instance_or_404, int_param, json_body, ok
 
@@ -363,6 +364,20 @@ def _import_file(inst, directory: str, filename: str, key: str, active: bool) ->
             "hasImage": bool(a["imageFilename"]), "status": "imported"}
 
 
+def _align_active_map(inst) -> str | None:
+    """Après un import, la carte active est celle de `Map =` (ServerConfig.toml), pas « toutes les cartes de Client/ » :
+    un serveur géré à la main y laisse souvent plusieurs cartes. Les autres sont rangées. -> niveau activé ou None."""
+    m = re.search(r"^Map\s*=\s*[\"']?/?levels/([^/\"']+)", read_text(inst.beammp.config_path), re.M)
+    if not m:
+        return None
+    row = db().one("SELECT id FROM mods WHERE instance_id = ? AND type = 'map' AND map_id = ? AND is_official = 0",
+                   [inst.id, m.group(1)])
+    if not row:
+        return None
+    done, _ = activate_map(inst, m.group(1), row["id"])
+    return m.group(1) if done else None
+
+
 def _scan_import(inst) -> dict:
     rp = inst.beammp.resources_path
     rows = db().all("SELECT id, filename, type, map_id FROM mods WHERE instance_id = ?", [inst.id])
@@ -391,7 +406,9 @@ def _scan_import(inst) -> dict:
                 existing.add(filename)
             except Exception as err:
                 results.append({"filename": filename, "hasImage": False, "status": "error", "error": str(err)})
+    active_map = _align_active_map(inst) if any(r.get("type") == "map" for r in results) else None
     return {
+        "activeMap": active_map,
         "imported": sum(1 for r in results if r["status"] == "imported"),
         "updated": sum(1 for r in results if r["status"] == "updated"),
         "skipped": sum(1 for r in results if r["status"] == "skipped"),

@@ -239,6 +239,7 @@
   "import_status_skipped": "Übersprungen (bereits vorhanden)",
   "import_status_updated": "Ergänzt (Karten-ID hinzugefügt)",
   "import_status_error": "Fehler",
+  "import_active_map": "Aktive Karte laut Map = in ServerConfig.toml: {map}. Die anderen Karten werden weggeräumt.",
   "cookie_title": "Cookies",
   "cookie_desc": "Diese Website verwendet essenzielle Cookies für die Sitzung. Es werden keine Daten an Dritte weitergegeben.",
   "cookie_accept": "Akzeptieren",

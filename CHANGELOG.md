@@ -17,6 +17,9 @@ dernière entrée de ce fichier.
   au lieu de le supprimer. Un serveur géré à la main garde tous ses mods ; une
   archive illisible est signalée et laissée en place.
 - Scan & Import prend aussi les fichiers `.pak`, comme l'envoi.
+- Scan & Import suit `Map =` de ServerConfig.toml : quand un serveur géré à la main
+  a plusieurs cartes dans Client/, seule celle de la configuration reste active,
+  les autres sont rangées (les joueurs ne les téléchargent plus).
 - Les miniatures des aperçus dont le nom contient une virgule, une espace ou un
   accent (« Cote_Est,_USA.webp ») s'affichent à nouveau sur la page publique et
   dans le catalogue, au lieu d'une image cassée.

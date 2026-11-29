@@ -98,6 +98,10 @@ export function SectionScanImport({ instanceId, onRefresh }: { instanceId: strin
             ))}
           </div>
 
+          {report.activeMap && (
+            <p className="text-xs text-zinc-500">{t('import_active_map').replace('{map}', report.activeMap)}</p>
+          )}
+
           {/* Results table */}
           {report.results.length > 0 && (
             <div className="card overflow-hidden">

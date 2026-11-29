@@ -238,6 +238,23 @@ def test_scan_import_map_gets_level_and_activates(admin, env):
     assert admin.get("/api/admin/i/default/consistency").json()["summary"]["errors"] == 0
 
 
+def test_scan_import_follows_map_setting(admin, env):
+    """Serveur géré à la main : plusieurs cartes dans Client/, la vraie est celle de `Map =` (#4990)."""
+    cfg = env / "ServerConfig.toml"
+    import re as _re
+    cfg.write_text(_re.sub(r"(?m)^Map\s*=.*$", 'Map = "/levels/utah_x/info.json"', cfg.read_text())
+                   if "Map" in cfg.read_text() else cfg.read_text() + '\nMap = "/levels/utah_x/info.json"\n')
+    (env / "res" / "Client" / "a_hills.zip").write_bytes(map_zip("hills_x"))
+    (env / "res" / "Client" / "b_utah.zip").write_bytes(map_zip("utah_x"))
+    rep = admin.post("/api/admin/i/default/scan-import").json()
+    assert rep["imported"] == 2 and rep["activeMap"] == "utah_x"
+    maps = {m["filename"]: m for m in admin.get("/api/i/default/mods").json() if m["type"] == "map"}
+    assert maps["b_utah.zip"]["active"] and not maps["a_hills.zip"]["active"]
+    assert not (env / "res" / "Client" / "a_hills.zip").exists()       # plus téléchargée par les joueurs
+    assert (env / "res" / "Client" / "b_utah.zip").exists()
+    assert admin.get("/api/admin/i/default/consistency").json()["summary"]["errors"] == 0
+
+
 def test_scan_import_backfills_missing_map_id(admin, env):
     """Une carte importée par la 3.3.1 (sans map_id) le reçoit au prochain import."""
     (env / "res" / "Client" / "earthng_planet.zip").write_bytes(map_zip("e2r_world"))
