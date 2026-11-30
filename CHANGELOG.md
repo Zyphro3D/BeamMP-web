@@ -6,8 +6,20 @@ dernière entrée de ce fichier.
 
 ## [À venir]
 
+### Sécurité
+
+- Installation : quand Docker manque, `install.sh` l'installe depuis le dépôt officiel de Docker
+  (apt sur Debian, Ubuntu et dérivées ; dnf sur Fedora, RHEL, Rocky, Alma), après avoir contrôlé
+  l'empreinte de sa clé de signature. Il ne télécharge plus de script pour l'exécuter en root
+  (`curl get.docker.com | sh`). Autres systèmes : lien vers la doc d'installation de Docker.
+
 ### Corrections
 
+- Déconnexion : l'utilisateur gardé par le navigateur est oublié dès que la
+  déconnexion est demandée, même si le serveur ne répond pas. La page publique
+  demande au serveur (`GET /api/auth/me`) si la session vit encore : après une
+  déconnexion faite ailleurs (autre onglet, autre appareil, révocation), elle
+  ne se croit plus connectée.
 - Linux : la mise à jour depuis le panel ne reste plus bloquée sur « Téléchargement ».
   Sa sauvegarde de retour arrière ne prend plus que le code : les mods de `servers/`
   et de `bibliotheque/` n'y sont plus compressés (une heure avec un gros catalogue),
@@ -32,20 +44,8 @@ dernière entrée de ce fichier.
 - La police du panel (Archivo) est servie par le panel lui-même : plus aucun appel
   à Google Fonts, ni depuis la page publique ni depuis l'administration.
 
-### Sécurité
-
-- Installation : quand Docker manque, `install.sh` l'installe depuis le dépôt officiel de Docker
-  (apt sur Debian, Ubuntu et dérivées ; dnf sur Fedora, RHEL, Rocky, Alma), après avoir contrôlé
-  l'empreinte de sa clé de signature. Il ne télécharge plus de script pour l'exécuter en root
-  (`curl get.docker.com | sh`). Autres systèmes : lien vers la doc d'installation de Docker.
-
 ### Corrections
 
-- Déconnexion : l'utilisateur gardé par le navigateur est oublié dès que la
-  déconnexion est demandée, même si le serveur ne répond pas. La page publique
-  demande au serveur (`GET /api/auth/me`) si la session vit encore : après une
-  déconnexion faite ailleurs (autre onglet, autre appareil, révocation), elle
-  ne se croit plus connectée.
 - Cohérence : « Corriger » (et « Tout corriger ») sur un fichier orphelin l'importe
   au lieu de le supprimer. Un serveur géré à la main garde tous ses mods ; une
   archive illisible est signalée et laissée en place.
