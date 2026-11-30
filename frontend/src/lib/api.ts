@@ -1,3 +1,5 @@
+import { clearAuth } from './auth'
+
 const BASE = ''
 
 async function request<T>(
@@ -18,7 +20,7 @@ async function request<T>(
 
   // Session expired or revoked → clear local user data and redirect to login
   if (res.status === 401 && !path.includes('/auth/login')) {
-    localStorage.removeItem('user')
+    clearAuth()
     window.location.href = '/login'
     throw new Error('Session expirée')
   }
@@ -56,8 +58,17 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ username, password }),
     }),
+  // L'utilisateur local est oublié quoi que réponde le serveur : il ne doit pas survivre à une déconnexion demandée.
   logout: () =>
-    request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+    request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }).finally(clearAuth),
+  // Session encore valable côté serveur ? 401 : l'utilisateur local est oublié, sans renvoyer vers /login (page
+  // publique). Une panne réseau lève une erreur et ne touche à rien.
+  session: async (): Promise<User | null> => {
+    const res = await fetch(`${BASE}/api/auth/me`, { credentials: 'include' })
+    if (res.status === 401) { clearAuth(); return null }
+    if (!res.ok) throw new Error(res.statusText)
+    return ((await res.json()) as { user: User }).user
+  },
   requestAccount: (beammp_username: string) =>
     request<{ message: string }>('/api/auth/request-account', {
       method: 'POST',

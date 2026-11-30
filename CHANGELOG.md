@@ -34,6 +34,11 @@ dernière entrée de ce fichier.
 
 ### Corrections
 
+- Déconnexion : l'utilisateur gardé par le navigateur est oublié dès que la
+  déconnexion est demandée, même si le serveur ne répond pas. La page publique
+  demande au serveur (`GET /api/auth/me`) si la session vit encore : après une
+  déconnexion faite ailleurs (autre onglet, autre appareil, révocation), elle
+  ne se croit plus connectée.
 - Cohérence : « Corriger » (et « Tout corriger ») sur un fichier orphelin l'importe
   au lieu de le supprimer. Un serveur géré à la main garde tous ses mods ; une
   archive illisible est signalée et laissée en place.

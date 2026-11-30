@@ -243,3 +243,14 @@ def test_agent_accepts_only_parsed_official_assets():
         assert agent.official_asset(bad) is None, bad
     assert agent._allowed_redirect("https://release-assets.githubusercontent.com/x")
     assert not agent._allowed_redirect("https://evil.example/x")
+
+
+def test_session_dit_qui_est_connecte_et_tombe_apres_logout(admin):
+    """La page publique demande au serveur si la session vit encore : après une déconnexion par l'API (autre onglet,
+    autre appareil, curl), le 'user' resté dans le navigateur ne doit plus la faire passer pour connectée."""
+    r = admin.get("/api/auth/me")
+    assert r.status_code == 200 and r.json()["user"]["username"] == "boss" and "password" not in r.json()["user"]
+    old = _token(admin)
+    admin.post("/api/auth/logout")
+    assert admin.get("/api/auth/me").status_code == 401
+    assert admin.get("/api/auth/me", headers={"Authorization": f"Bearer {old}"}).status_code == 401

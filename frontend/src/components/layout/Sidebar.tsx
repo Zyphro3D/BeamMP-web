@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { LayoutDashboard, Package, Map, Users, Upload, Settings, LogOut, Shield, MessageSquare, ScanSearch, FolderInput, KeyRound, SlidersHorizontal, Globe2, Server } from 'lucide-react'
 import { useServerStatus } from '../../hooks/useServerStatus'
-import { getStoredUser, clearAuth } from '../../lib/auth'
+import { getStoredUser } from '../../lib/auth'
 import { useNavigate } from 'react-router-dom'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import { LangToggle } from '../ui/LangToggle'
@@ -34,7 +34,6 @@ export function Sidebar({ section, onSection, modCount, instanceId = 'default', 
 
   const logout = async () => {
     await api.logout().catch(() => {})
-    clearAuth()
     navigate('/')
   }
 

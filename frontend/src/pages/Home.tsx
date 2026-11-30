@@ -17,7 +17,7 @@ export function Home() {
   const [modsLoading, setModsLoading] = useState(true)
   const [info, setInfo] = useState<ServerInfo | null>(null)
   const [catalog, setCatalog] = useState<CatalogItem[]>([])
-  const auth = isAuthenticated()
+  const [auth, setAuth] = useState(isAuthenticated)
   const { t, lang } = useI18n()
 
   const [instances, setInstances] = useState<InstanceInfo[]>([])
@@ -29,6 +29,8 @@ export function Home() {
       setInstanceId(list[0]?.id ?? 'default')
     }).catch(() => {})
     api.info().then(setInfo).catch(() => {})
+    // Le 'user' du navigateur peut survivre à une déconnexion faite ailleurs : le serveur tranche.
+    if (isAuthenticated()) api.session().then(u => setAuth(!!u)).catch(() => {})
   }, [])
 
   // Mods et catalogue du serveur affiché

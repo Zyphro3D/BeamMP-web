@@ -63,3 +63,13 @@ def test_cache_page_et_build(env, tmp_path):
         assert c.get("/dashboard").headers["cache-control"] == "no-cache"          # route de l'appli : même page
         assert c.get("/assets/index-abc123.js").headers["cache-control"] == "public, max-age=31536000, immutable"
         assert c.get("/assets/index-ancien.js").headers["cache-control"] == "no-cache"   # build précédent : jamais figé un an
+
+
+def test_miniature_nom_accentue(client):
+    """« Radar_de_Proximité.webp » : /images/ le sert, /images/thumb/ aussi (404 avec l'ancien motif ASCII, corrigé en a9c2a56)."""
+    from urllib.parse import quote
+    images = Path(C.config.images_path)
+    Image.new("RGB", (640, 480)).save(images / "Radar_de_Proximité.webp")
+    assert client.get("/images/" + quote("Radar_de_Proximité.webp")).status_code == 200
+    r = client.get("/images/thumb/" + quote("Radar_de_Proximité.webp"))
+    assert r.status_code == 200 and Image.open(io.BytesIO(r.content)).size == (400, 300)

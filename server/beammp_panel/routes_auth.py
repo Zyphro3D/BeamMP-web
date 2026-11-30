@@ -52,6 +52,13 @@ async def logout(request: Request):
     return response
 
 
+async def me(request: Request):
+    # La page publique vérifie ici que la session vit encore : une déconnexion faite ailleurs (autre onglet, autre
+    # appareil, révocation) laisse sinon l'utilisateur affiché dans le navigateur.
+    user = require_auth(request)
+    return ok({"user": {"id": user["id"], "username": user["username"], "role": user["role"]}})
+
+
 async def request_account(request: Request):
     limiter.check(request, "request-account", 5, 60)
     body = await json_body(request)
@@ -89,6 +96,7 @@ async def change_password(request: Request):
 routes = [
     Route("/api/auth/login", login, methods=["POST"]),
     Route("/api/auth/logout", logout, methods=["POST"]),
+    Route("/api/auth/me", me, methods=["GET"]),
     Route("/api/auth/request-account", request_account, methods=["POST"]),
     Route("/api/auth/password", change_password, methods=["PATCH"]),
 ]
