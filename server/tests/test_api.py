@@ -475,6 +475,24 @@ def test_scan_import_and_consistency(admin, env):
     assert bad.status_code == 400 and (env / "ServerConfig.toml").exists()
 
 
+def test_consistency_finds_zip_parked_in_the_other_inactive_dir(admin, env):
+    """Une carte rangée dans inactive_mod/ (ou un mod dans inactive_map/) n'est pas « introuvable » (#4937)."""
+    for d in ("inactive_map", "inactive_mod"):
+        (env / "res" / d).mkdir(exist_ok=True)
+    (env / "res" / "inactive_mod" / "rally.zip").write_bytes(map_zip())
+    (env / "res" / "inactive_map" / "car.zip").write_bytes(vehicle_zip())
+    db().run("INSERT INTO mods (instance_id, name, type, filename, active, created_at) "
+             "VALUES ('default','Project BeamNg rally','map','rally.zip',0,'x')")
+    db().run("INSERT INTO mods (instance_id, name, type, filename, active, created_at) "
+             "VALUES ('default','c','vehicle','car.zip',1,'x')")
+    issues = admin.get("/api/admin/i/default/consistency").json()["issues"]
+    assert [i["type"] for i in issues] == ["wrong_location"], issues
+    r = admin.post("/api/admin/i/default/consistency/fix", json={"fix": issues[0]["fix"], "meta": issues[0]["meta"]})
+    assert r.json()["fixed"] is True, r.text
+    assert (env / "res" / "Client" / "car.zip").is_file()
+    assert admin.get("/api/admin/i/default/consistency").json()["issues"] == []
+
+
 def test_analyze_existing(admin, env):
     (env / "res" / "Client" / "car.zip").write_bytes(vehicle_zip())
     db().run("INSERT INTO mods (instance_id, name, type, filename, active, created_at) VALUES ('default','c','vehicle','car.zip',1,'x')")

@@ -84,14 +84,26 @@ def inactive_file(inst, type_: str, filename: str) -> str:
     return os.path.join(inst.beammp.resources_path, INACTIVE_DIRS.get(type_, "inactive_mod"), filename)
 
 
+def parked_file(inst, type_: str, filename: str) -> str:
+    """Le zip rangé d'un mod : dans le dossier de son type, ou dans l'autre s'il n'est que là (carte rangée à la main
+    dans inactive_mod/, ou mod reclassé carte par l'analyse). Absent des deux : le chemin attendu."""
+    expected = inactive_file(inst, type_, filename)
+    if os.path.lexists(expected):
+        return expected
+    for other in set(INACTIVE_DIRS.values()):
+        path = os.path.join(inst.beammp.resources_path, other, filename)
+        if os.path.lexists(path):
+            return path
+    return expected
+
+
 def stored_path(inst, mod: dict[str, Any]) -> str | None:
     """Le zip d'un mod sur le disque, où qu'il soit ; None s'il manque (ou pour un mod officiel)."""
     if not has_file(mod):
         return None
     fn = mod["filename"]
     candidates = [lib_file(fn)] if shared(mod) else []
-    types = [mod["type"]] if mod.get("type") else ["map", "mod"]      # type inconnu : les deux dossiers
-    candidates += [client_file(inst, fn)] + [inactive_file(inst, ty, fn) for ty in types]
+    candidates += [client_file(inst, fn), parked_file(inst, mod.get("type") or "mod", fn)]
     return next((p for p in candidates if os.path.isfile(p)), None)
 
 
@@ -176,7 +188,7 @@ def adopt(inst, mod: dict[str, Any]) -> dict[str, Any]:
     """
     if not shared(mod):
         return mod
-    for path in (client_file(inst, mod["filename"]), inactive_file(inst, mod["type"], mod["filename"])):
+    for path in (client_file(inst, mod["filename"]), parked_file(inst, mod["type"], mod["filename"])):
         if os.path.islink(path) or not os.path.isfile(path):
             continue
         lib = lib_file(mod["filename"])
@@ -201,8 +213,9 @@ def place(inst, mod: dict[str, Any], active: bool) -> dict[str, Any]:
     if not has_file(mod):
         return mod
     if not shared(mod):
-        client, parked = client_file(inst, mod["filename"]), inactive_file(inst, mod["type"], mod["filename"])
-        src, dest = (parked, client) if active else (client, parked)
+        client = client_file(inst, mod["filename"])
+        src, dest = ((parked_file(inst, mod["type"], mod["filename"]), client) if active
+                     else (client, inactive_file(inst, mod["type"], mod["filename"])))
         if os.path.exists(src):
             ensure_dir(os.path.dirname(dest))
             shutil.move(src, dest)
@@ -236,7 +249,7 @@ def forget(inst, mod: dict[str, Any]) -> bool:
     if not has_file(mod):
         return False
     if not shared(mod):
-        for path in (client_file(inst, mod["filename"]), inactive_file(inst, mod["type"], mod["filename"])):
+        for path in (client_file(inst, mod["filename"]), parked_file(inst, mod["type"], mod["filename"])):
             if os.path.lexists(path):
                 os.unlink(path)
         return True
@@ -269,7 +282,7 @@ def migrate(instances) -> int:
                 continue
             fn = mod["filename"]
             had_local = any(os.path.isfile(p) and not os.path.islink(p) and not _is_lib_copy(p, fn)
-                            for p in (client_file(inst, fn), inactive_file(inst, mod["type"], fn)))
+                            for p in (client_file(inst, fn), parked_file(inst, mod["type"], fn)))
             try:
                 place(inst, mod, bool(mod["active"]))
             except OSError as err:

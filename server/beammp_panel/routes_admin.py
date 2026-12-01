@@ -166,7 +166,9 @@ def _scan_consistency(inst) -> dict:
                 active_maps.append(mod)
             continue
         in_client = mod["filename"] in client
-        in_inactive = mod["filename"] in (inactive_map if mod["type"] == "map" else inactive_mod)
+        # Rangé dans le dossier de l'autre type (carte posée à la main dans inactive_mod/, ou l'inverse) : trouvé
+        # quand même, comme le font les déplacements (library.parked_file)
+        in_inactive = mod["filename"] in (inactive_map | inactive_mod)
         inactive_name = INACTIVE_DIRS[mod["type"]]
         if library.shared(mod):
             # Rangé = dans la bibliothèque (un zip resté dans inactive_*/ y entre à la correction)
