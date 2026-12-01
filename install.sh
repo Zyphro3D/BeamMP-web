@@ -170,7 +170,7 @@ docker_key() {
     fi
     local k fpr
     k="$(mktemp)"
-    curl -fsSL "$1" -o "$k" || { rm -f "$k"; die "Clé de Docker introuvable : $1"; }
+    curl -fsSL --connect-timeout 20 --max-time 120 --max-filesize 65536 "$1" -o "$k" || { rm -f "$k"; die "Clé de Docker introuvable : $1"; }
     fpr="$(gpg --show-keys --with-colons "$k" 2>/dev/null | awk -F: '/^pub/{p=1; next} p && /^fpr/{print $10; p=0}' || true)"
     [ "$fpr" = "$2" ] || { rm -f "$k"; die "Clé de Docker inattendue (empreinte ${fpr:-illisible}) : installation arrêtée."; }
     install -m 0644 "$k" "$3"
