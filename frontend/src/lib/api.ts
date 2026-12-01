@@ -245,6 +245,8 @@ export const api = {
     }),
   adminPlayers: (instanceId: string) => request<KnownPlayer[]>(`/api/admin/players?instanceId=${encodeURIComponent(instanceId)}`),
   adminUsers:   () => request<User[]>('/api/admin/users'),
+  createUser: (username: string, password: string, role: string) =>
+    request<User>('/api/admin/users', { method: 'POST', body: JSON.stringify({ username, password, role }) }),
   updateUserRole: (id: number, role: string) =>
     request<User>(`/api/admin/users/${id}/role`, {
       method: 'PATCH',

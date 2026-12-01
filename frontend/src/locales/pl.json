@@ -199,6 +199,7 @@
   "first_seen_col": "Pierwszy raz widziany",
   "user_col": "Użytkownik",
   "role_col": "Rola",
+  "create_account": "Utwórz konto",
   "created_col": "Utworzono",
   "delete_user": "Usuń",
   "connections_label": "Połączenia:",

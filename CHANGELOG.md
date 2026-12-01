@@ -15,8 +15,21 @@ dernière entrée de ce fichier.
 - Interface : react-router et react-router-dom passent en 7.18.7 (correctifs de sécurité de
   gravité modérée sur la validation des URL et des chemins).
 
+### Ajouts
+
+- Admin : bouton « Créer un compte » (nom, mot de passe initial, rôle), sans attendre la demande
+  d'un joueur déjà vu sur le serveur.
+- Cartes : sur un serveur qui n'a pas BeamNG.Earth (serveur ajouté depuis le panel), un bouton
+  l'installe depuis sa dernière release. Il arrive dans la liste comme carte inactive, à activer
+  comme les autres.
+
 ### Corrections
 
+- Cohérence : un zip rangé dans le dossier inactif de l'autre type (une carte dans `inactive_mod/`,
+  ou l'inverse) n'est plus signalé « introuvable » ; activer ou ranger le mod le retrouve aussi.
+- Linux : une mise à jour du panel ne retire plus les droits d'écriture donnés par l'admin
+  (ACL) sur `servers/` et `bibliotheque/`.
+- Interface : le nom de serveur proposé à l'installation suit la langue choisie.
 - Déconnexion : l'utilisateur gardé par le navigateur est oublié dès que la
   déconnexion est demandée, même si le serveur ne répond pas. La page publique
   demande au serveur (`GET /api/auth/me`) si la session vit encore : après une

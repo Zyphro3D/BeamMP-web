@@ -18,7 +18,7 @@ from .modstate import activate_map, valid_map_id
 from . import library
 from .files import (delete_file, list_files, read_text, resolve_within, safe_basename)
 from .security import ApiError, hash_password, require_admin, require_auth, require_superadmin, revoke_tokens
-from .web import instance_or_404, int_param, json_body, ok
+from .web import instance_or_404, int_param, json_body, ok, require_str
 
 INACTIVE_DIRS = {"map": "inactive_map", "mod": "inactive_mod", "vehicle": "inactive_mod"}
 ANALYZE_EXISTING_BATCH = 300
@@ -90,6 +90,30 @@ async def list_players(request: Request):
 async def list_users(request: Request):
     require_superadmin(request)
     return ok(db().all("SELECT id, username, role, created_at FROM users ORDER BY created_at"))
+
+
+async def create_user(request: Request):
+    """Compte créé directement par le SuperAdmin (#4932), sans demande d'un joueur connu du serveur."""
+    require_superadmin(request)
+    body = await json_body(request)
+    username = require_str(body, "username", 1, 100).strip()
+    password = body.get("password")
+    role = body.get("role", "moderator")
+    if not username or any(ord(c) < 32 for c in username):
+        raise ApiError(400, "Nom d'utilisateur invalide")
+    if not isinstance(password, str) or not (8 <= len(password) <= 200):
+        raise ApiError(400, "Password required (8 to 200 chars)")
+    if role not in ("superadmin", "admin", "moderator"):
+        raise ApiError(400, "Invalid role")
+    # « Boss » à côté de « boss » : un sosie d'un compte existant est refusé (comme à l'approbation d'une demande).
+    if db().one("SELECT id FROM users WHERE username = ? COLLATE NOCASE", [username]):
+        raise ApiError(409, f'Le nom d\'utilisateur "{username}" est déjà pris')
+    pw_hash = await run_in_threadpool(hash_password, password)
+    cur = db().run("INSERT OR IGNORE INTO users (username, password, role, created_at) VALUES (?, ?, ?, ?)",
+                   [username, pw_hash, role, now_iso()])
+    if cur.rowcount == 0:
+        raise ApiError(409, f'Le nom d\'utilisateur "{username}" est déjà pris')
+    return ok(db().one("SELECT id, username, role, created_at FROM users WHERE username = ?", [username]))
 
 
 async def set_role(request: Request):
@@ -551,6 +575,7 @@ routes = [
     Route("/api/admin/requests/{id}", review_request, methods=["POST"]),
     Route("/api/admin/players", list_players),
     Route("/api/admin/users", list_users),
+    Route("/api/admin/users", create_user, methods=["POST"]),
     Route("/api/admin/users/{id}/role", set_role, methods=["PATCH"]),
     Route("/api/admin/users/{id}/password", reset_password, methods=["PATCH"]),
     Route("/api/admin/users/{id}", delete_user, methods=["DELETE"]),

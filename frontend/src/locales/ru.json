@@ -199,6 +199,7 @@
   "first_seen_col": "Первый раз видели",
   "user_col": "Пользователь",
   "role_col": "Роль",
+  "create_account": "Создать аккаунт",
   "created_col": "Создано",
   "delete_user": "Удалить",
   "connections_label": "Подключения:",

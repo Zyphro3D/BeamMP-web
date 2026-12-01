@@ -119,6 +119,22 @@ def test_change_password(admin):
 
 # ── Demandes de compte et utilisateurs ─────────────────────────
 
+def test_superadmin_creates_an_account(client, admin):
+    """Compte créé dans Admin sans demande d'un joueur connu (#4932)."""
+    r = admin.post("/api/admin/users", json={"username": " Copilote ", "password": "motdepasse-copi"})
+    assert r.status_code == 200, r.text
+    assert r.json()["username"] == "Copilote" and r.json()["role"] == "moderator"
+    assert admin.post("/api/admin/users", json={"username": "copilote", "password": "motdepasse-copi"}).status_code == 409
+    assert admin.post("/api/admin/users", json={"username": "x", "password": "court"}).status_code == 400
+    assert admin.post("/api/admin/users", json={"username": "y", "password": "motdepasse-y", "role": "dieu"}).status_code == 400
+    assert admin.post("/api/admin/users", json={"username": "a\nb", "password": "motdepasse-y"}).status_code == 400
+    r = admin.post("/api/admin/users", json={"username": "Chef", "password": "motdepasse-chef", "role": "admin"})
+    assert r.json()["role"] == "admin"
+    admin.cookies.clear()
+    login(client, "Copilote", "motdepasse-copi")
+    assert client.post("/api/admin/users", json={"username": "z", "password": "motdepasse-z"}).status_code == 403
+
+
 def test_account_request_flow(admin):
     assert admin.post("/api/auth/request-account", json={"beammp_username": "Zed"}).status_code == 400
     db().run("INSERT INTO known_players (instance_id, beammp_username, connection_count, first_seen) VALUES ('default', 'Zed', 3, 'x')")
