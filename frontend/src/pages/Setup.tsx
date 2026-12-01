@@ -87,7 +87,7 @@ export function Setup() {
               )}
               <label className="block">
                 <span className="inline-block text-xs text-zinc-500 mb-1">{t('setup_server_name')}</span>
-                <input className="input w-full" value={serverName} onChange={e => setServerName(e.target.value)} placeholder="Mon serveur BeamMP" maxLength={100} />
+                <input className="input w-full" value={serverName} onChange={e => setServerName(e.target.value)} placeholder={t('server_name_placeholder')} maxLength={100} />
               </label>
               <label className="block">
                 <span className="inline-block text-xs text-zinc-500 mb-1"><KeyRound size={12} className="inline mr-1" />{t('setup_authkey')}</span>

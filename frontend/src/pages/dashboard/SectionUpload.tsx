@@ -163,7 +163,7 @@ export function SectionUpload({ instanceId, onRefresh }: { instanceId: string; o
                     <div className="col-span-2 space-y-1">
                       <label htmlFor={`upload-mapid-${idx}`} className="inline-block text-[10px] text-zinc-400 uppercase tracking-wider">{t('map_id_label')} <span className="text-red-400">*</span></label>
                       <input id={`upload-mapid-${idx}`} value={item.mapId} onChange={e => update(idx, { mapId: e.target.value })}
-                        className="input text-xs w-full font-mono" placeholder="/levels/nomdelacarte/info.json" />
+                        className="input text-xs w-full font-mono" placeholder="/levels/…/info.json" />
                     </div>
                   )}
                   {/* Description */}

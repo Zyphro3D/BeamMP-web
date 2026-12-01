@@ -164,6 +164,14 @@ def test_install_sh_downloads_have_a_time_limit():
     assert calls and all("--max-time" in l for l in calls), calls
 
 
+def test_install_sh_keeps_acl_of_existing_shared_dirs():
+    """« install -d » sur un dossier existant refait un chmod 755 : le masque ACL retombe à r-x et l'admin
+    perd les droits d'écriture qu'il avait donnés sur servers/ et bibliotheque/ (vu en prod le 01/12/2026)."""
+    text = (ROOT / "install.sh").read_text()
+    calls = [l for l in text.splitlines() if re.search(r"\binstall -d\b", l) and not l.lstrip().startswith("#")]
+    assert calls and all(re.search(r'\[ -d "[^"]+" \] \|\| install -d', l) for l in calls), calls
+
+
 def test_install_sh_unzips_with_fresh_dates():
     """Les fichiers copiés doivent être datés de maintenant : BuildKit ne renvoie au build que les
     fichiers dont la taille ou la date change (VERSION de même longueur sinon resté l'ancien)."""

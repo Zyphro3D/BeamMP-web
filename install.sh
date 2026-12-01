@@ -630,10 +630,12 @@ if [ "$JEU" -eq 1 ]; then
         env_set BEAMMP_RUNNER_TOKEN "$(rand 64)"
         chmod 600 .env
     fi
-    # Dossier des serveurs ajoutés depuis le panel, à l'uid des deux conteneurs
-    install -d -o 1000 -g 1000 "$DIR/servers"
-    # Bibliothèque de mods commune aux serveurs (zips liés dans Client/ de chacun)
-    install -d -o 1000 -g 1000 "$DIR/bibliotheque"
+    # Dossier des serveurs ajoutés depuis le panel, à l'uid des deux conteneurs, et bibliothèque de mods
+    # commune aux serveurs (zips liés dans Client/ de chacun). Créés seulement s'ils manquent : sur un dossier
+    # existant, « install -d » refait un chmod 755 qui ramène le masque ACL à r-x (droits ajoutés par l'admin perdus).
+    for d in servers bibliotheque; do
+        [ -d "$DIR/$d" ] || install -d -o 1000 -g 1000 "$DIR/$d"
+    done
 elif [ -f "/etc/systemd/system/$AGENT_UNIT" ]; then
     install_agent_code
 else
