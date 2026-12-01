@@ -258,6 +258,7 @@ import zipfile as _zipfile
 import httpx
 
 from beammp_panel import earth_release
+from beammp_panel.db import db
 
 
 def mod_zip(version):
@@ -368,6 +369,23 @@ def test_install_refused_changes_nothing(admin, installed, plugin, github, case)
     assert r.status_code == 502, (case, r.text)
     after = {p.name: p.read_bytes() for p in list(installed.iterdir()) + list(plugin.iterdir()) if p.is_file()}
     assert after == before, case
+
+
+def test_first_install_on_a_server_without_earth(admin, env, github):
+    """Serveur ajouté depuis le panel, sans Earth (#4935) : installé rangé comme une carte inactive, dans la liste."""
+    github["publish"]("1.10.0-beta.fr.2", bundle("1.10.0-beta.fr.2"))
+    st = admin.get("/api/i/default/earth/release").json()
+    assert st["installed"] is None and st["latest"] == "1.10.0-beta.fr.2" and not st["updateAvailable"]
+    r = admin.post("/api/i/default/earth/release/install")
+    assert r.status_code == 200, r.text
+    assert r.json() == {"installed": "1.10.0-beta.fr.2", "previous": None, "needsRestart": False}
+    res = env / "res"
+    assert (res / "inactive_plugins" / "BeamNGEarth" / "main.lua").read_bytes().endswith(b"(new)\n")
+    assert earth_release.version_in_mod(str(res / "inactive_map" / "beamng_earth.zip")) == "1.10.0-beta.fr.2"
+    assert not (res / "Server" / "BeamNGEarth").exists() and not (res / "Client" / "beamng_earth.zip").exists()
+    row = db().one("SELECT * FROM mods WHERE instance_id = 'default' AND filename = 'beamng_earth.zip'")
+    assert row and row["type"] == "map" and not row["active"]
+    assert admin.get("/api/i/default/earth").json()["installed"] is True
 
 
 def test_restore_without_previous(admin, installed):

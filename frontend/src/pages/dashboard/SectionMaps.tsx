@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
-import { Map, Search, Upload } from 'lucide-react'
-import { api, type Mod } from '../../lib/api'
+import { useEffect, useMemo, useState } from 'react'
+import { Globe2, Map, Search, Upload } from 'lucide-react'
+import { api, type EarthRelease, type Mod } from '../../lib/api'
 import { useI18n } from '../../context/I18nContext'
 import { getSortOptions, sortMods, type SortKey } from '../../lib/sortMods'
 import { useModUpload } from '../../hooks/useModUpload'
@@ -23,6 +23,26 @@ export function SectionMaps({ instanceId, maps, onRefresh, loading, onNeedsResta
   })
 
   const activeMap = maps.find(m => m.active)
+
+  // BeamNG.Earth absent de ce serveur (serveur ajouté depuis le panel) : proposé ici, installé comme carte inactive.
+  // (route réservée aux admins : refusée, l'offre reste cachée)
+  const [earthOffer, setEarthOffer] = useState<EarthRelease | null>(null)
+  const [earthBusy, setEarthBusy] = useState(false)
+  const hasEarth = maps.some(m => m.filename === 'beamng_earth.zip')
+  useEffect(() => {
+    if (hasEarth) { setEarthOffer(null); return }
+    api.earthRelease(instanceId)
+      .then(r => setEarthOffer(!r.installed && r.latest && !r.error ? r : null))
+      .catch(() => setEarthOffer(null))
+  }, [instanceId, hasEarth])
+
+  const installEarth = async () => {
+    if (!earthOffer || !confirm(`${t('earth_install_confirm')} (${earthOffer.latest})`)) return
+    setEarthBusy(true); setActivateError('')
+    try { await api.installEarthRelease(instanceId); setEarthOffer(null); onRefresh() }
+    catch (err: unknown) { setActivateError(err instanceof Error ? err.message : t('error')) }
+    finally { setEarthBusy(false) }
+  }
 
   const filtered = useMemo(() => sortMods(maps.filter(m =>
     !search || m.name.toLowerCase().includes(search.toLowerCase())
@@ -80,6 +100,16 @@ export function SectionMaps({ instanceId, maps, onRefresh, loading, onNeedsResta
 
         <button onClick={() => setShowUpload(true)} className="btn-accent text-xs"><Upload size={13} />{t('add')}</button>
       </div>
+
+      {earthOffer && (
+        <div className="card p-4 flex flex-wrap items-center gap-3">
+          <Globe2 size={18} className="text-accent shrink-0" aria-hidden="true" />
+          <p className="text-sm flex-1 min-w-[12rem]">{t('earth_install_offer')}</p>
+          <button onClick={installEarth} disabled={earthBusy} className="btn-accent text-xs disabled:opacity-40">
+            {earthBusy ? t('updating') : `${t('earth_install_button')} ${earthOffer.latest}`}
+          </button>
+        </div>
+      )}
 
       {/* Active map banner */}
       {!loading && activeMap && (

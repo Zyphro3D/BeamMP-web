@@ -24,7 +24,7 @@ from typing import Any
 import httpx
 
 from .config import InstanceConfig
-from .earth import plugin_dir
+from .earth import PARKED_PLUGIN_DIR, installed as plugin_installed, plugin_dir
 
 REPO = os.environ.get("EARTH_RELEASES_REPO", "Zyphro3D/BeamNG.Earth")
 API = "https://api.github.com/repos/{repo}/releases/latest"
@@ -198,10 +198,21 @@ async def install(inst: InstanceConfig) -> dict[str, Any]:
         except ValueError as e:
             raise RuntimeError(f"Release refusée : {e}")
         before = installed_version(inst)
+        first = not plugin_installed(inst)
+        if not first:
+            plugin_dest, mod_dest = plugin_path(inst), mod_path(inst)
+        else:
+            # Première installation (serveur ajouté depuis le panel, #4935) : rangé comme une carte inactive, plugin
+            # dans inactive_plugins/ et zip dans inactive_map/. « Activer » dans les cartes le sort, comme ailleurs.
+            rp = inst.beammp.resources_path
+            plugin_dest = os.path.join(rp, PARKED_PLUGIN_DIR, "main.lua")
+            mod_dest = os.path.join(rp, "inactive_map", MOD)
+            for d in (os.path.dirname(plugin_dest), os.path.dirname(mod_dest)):
+                os.makedirs(d, exist_ok=True)
         # le plugin d'abord : un nouveau plugin lit les anciens réglages ; le mod ensuite (chargé au redémarrage)
-        _replace_keeping_previous(plugin_path(inst), plugin)
-        _replace_keeping_previous(mod_path(inst), mod)
-        return {"installed": version, "previous": before}
+        _replace_keeping_previous(plugin_dest, plugin)
+        _replace_keeping_previous(mod_dest, mod)
+        return {"installed": version, "previous": before, "first": first}
     finally:
         _lock.release()
 

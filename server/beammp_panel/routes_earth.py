@@ -10,7 +10,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
 
-from . import earth, earth_release, tiles
+from . import earth, earth_release, modstate, tiles
 from .activity import log_activity
 from .files import ensure_dir, read_text
 from .routes_dashboard import _single_file
@@ -150,18 +150,23 @@ async def put_helper(request: Request):
 
 async def get_release(request: Request):
     require_admin(request)
-    inst = _installed_or_404(request)
+    inst = instance_or_404(request.path_params["instanceId"])     # aussi sans Earth : bouton « Installer »
     return ok(await earth_release.status(inst, force=request.query_params.get("force") == "1"))
 
 
 async def install_release(request: Request):
     user = require_admin(request)
-    inst = _installed_or_404(request)
+    inst = instance_or_404(request.path_params["instanceId"])     # absent : première installation (#4935)
     limiter.check(request, f"earth-install:{inst.id}", 2, 300)
     try:
         result = await earth_release.install(inst)
     except RuntimeError as err:
         raise ApiError(502, str(err))
+    if result.pop("first"):
+        await run_in_threadpool(modstate.ensure_earth_map, inst)
+        log_activity(inst.id, "earth_update", f"BeamNG.Earth {result['installed']} installé (carte inactive)",
+                     user.get("username"), {"from": "-", "to": result["installed"]})
+        return ok({**result, "needsRestart": False})
     log_activity(inst.id, "earth_update",
                  f"BeamNG.Earth mis à jour : {result['previous'] or '?'} → {result['installed']} (redémarrage nécessaire)",
                  user.get("username"), {"from": result["previous"] or "?", "to": result["installed"]})
