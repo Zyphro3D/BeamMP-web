@@ -12,6 +12,8 @@ dernière entrée de ce fichier.
   (apt sur Debian, Ubuntu et dérivées ; dnf sur Fedora, RHEL, Rocky, Alma), après avoir contrôlé
   l'empreinte de sa clé de signature. Il ne télécharge plus de script pour l'exécuter en root
   (`curl get.docker.com | sh`). Autres systèmes : lien vers la doc d'installation de Docker.
+- Interface : react-router et react-router-dom passent en 7.18.7 (correctifs de sécurité de
+  gravité modérée sur la validation des URL et des chemins).
 
 ### Corrections
 
