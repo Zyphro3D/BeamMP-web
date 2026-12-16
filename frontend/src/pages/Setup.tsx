@@ -69,7 +69,7 @@ export function Setup() {
         <p className="text-sm text-zinc-500 mt-1 mb-6">{t('setup_intro')}</p>
 
         {!status ? (
-          error ? <p className="text-sm text-red-400">{error}</p> : <p className="text-sm text-zinc-500">…</p>
+          error ? <p className="text-sm text-accent">{error}</p> : <p className="text-sm text-zinc-500">…</p>
         ) : (
           <form onSubmit={submit} className="space-y-5">
             <fieldset className="card p-5 space-y-3">
@@ -117,7 +117,7 @@ export function Setup() {
               </fieldset>
             )}
 
-            {error && <p className="text-sm text-red-400">{error}</p>}
+            {error && <p className="text-sm text-accent">{error}</p>}
             <button type="submit" disabled={busy} className="btn-accent w-full justify-center disabled:opacity-50">
               {busy ? t('setup_working') : t('setup_finish')}
             </button>

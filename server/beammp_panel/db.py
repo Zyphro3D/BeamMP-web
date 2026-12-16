@@ -9,19 +9,22 @@ mêmes formes qu'avant (objets, listes, booléens, dates ISO).
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
+log = logging.getLogger(__name__)
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   username    TEXT UNIQUE NOT NULL,
   password    TEXT NOT NULL,
-  role        TEXT NOT NULL DEFAULT 'moderator'
-              CHECK (role IN ('superadmin', 'admin', 'moderator')),
+  role        TEXT NOT NULL DEFAULT 'admin'
+              CHECK (role IN ('superadmin', 'admin')),
   created_at  TEXT NOT NULL,
   token_version INTEGER NOT NULL DEFAULT 0
 );
@@ -78,12 +81,79 @@ CREATE TABLE IF NOT EXISTS config_presets (
   UNIQUE (instance_id, name)
 );
 
+-- Journal d'audit (P8) : qui a fait quoi, d'où. Jamais de secret dans `details`
+-- (audit.py remplace toute valeur sensible par « défini » / « vide »).
+CREATE TABLE IF NOT EXISTS audit_log (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  at          TEXT NOT NULL,
+  username    TEXT NOT NULL DEFAULT '',
+  action      TEXT NOT NULL,
+  target      TEXT NOT NULL DEFAULT '',
+  instance_id TEXT NOT NULL DEFAULT '',
+  ip          TEXT NOT NULL DEFAULT '',
+  details     TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_audit_log_at ON audit_log (at DESC);
+
+-- Sessions de jeu, une ligne par passage (P6 : l'historique de la fiche joueur).
+-- Écrite à l'arrivée, complétée au départ ; une session restée ouverte (panneau arrêté
+-- pendant la partie) garde left_at à NULL et n'est comptée nulle part.
+CREATE TABLE IF NOT EXISTS player_sessions (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  instance_id     TEXT NOT NULL,
+  beammp_username TEXT NOT NULL,
+  joined_at       TEXT NOT NULL,
+  left_at         TEXT,
+  seconds         INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_player_sessions_joueur
+  ON player_sessions (instance_id, beammp_username, joined_at DESC);
+
+-- Ce que les admins ajoutent sur un joueur (P6) : une note et un suivi.
+-- Le blocage est dans `blocages` depuis le lot 5, parce qu'il est devenu vrai :
+-- le greffon ZyphroConsole refuse la connexion dans onPlayerAuth.
+CREATE TABLE IF NOT EXISTS player_notes (
+  instance_id     TEXT NOT NULL,
+  beammp_username TEXT NOT NULL,
+  note            TEXT NOT NULL DEFAULT '',
+  watched         INTEGER NOT NULL DEFAULT 0,
+  updated_at      TEXT NOT NULL,
+  updated_by      TEXT,
+  PRIMARY KEY (instance_id, beammp_username)
+);
+
+-- Liste de blocage appliquée en jeu par le greffon ZyphroConsole (lot 5). BeamMP n'a aucune
+-- fonction de bannissement : le panneau tient la liste, le greffon la relit et refuse la
+-- connexion. `cle` nomme l'identifiant sur lequel on bloque — une clé rapportée par le greffon
+-- (les noms viennent du service d'authentification BeamMP, pas du serveur), ou `nom` pour le
+-- pseudo, qui est faible puisqu'un pseudo change. `jusqu_a` NULL = sans fin.
+CREATE TABLE IF NOT EXISTS blocages (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  instance_id TEXT NOT NULL,
+  cle         TEXT NOT NULL,
+  valeur      TEXT NOT NULL,
+  nom         TEXT NOT NULL DEFAULT '',
+  raison      TEXT NOT NULL DEFAULT '',
+  jusqu_a     TEXT,
+  cree_le     TEXT NOT NULL,
+  cree_par    TEXT,
+  UNIQUE (instance_id, cle, valeur)
+);
+CREATE INDEX IF NOT EXISTS idx_blocages_instance ON blocages (instance_id);
+
 -- Réglages Discord : webhooks par serveur, textes communs (instance_id = '*').
 CREATE TABLE IF NOT EXISTS discord_settings (
   instance_id TEXT NOT NULL,
   key         TEXT NOT NULL,
   value       TEXT NOT NULL,
   PRIMARY KEY (instance_id, key)
+);
+
+-- Réglages du panneau lui-même (reglages_panneau.py) : ce qui était dans le .env et se change
+-- maintenant depuis l'écran « Réglages du panneau ». Clé absente = la variable d'environnement décide.
+CREATE TABLE IF NOT EXISTS panel_settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
 );
 
 -- Réglages du serveur BeamMP par instance (canal de mise à jour : stable, préversion ou version précise).
@@ -147,6 +217,51 @@ class Database:
             cols = {r["name"] for r in self._conn.execute("PRAGMA table_info(users)").fetchall()}
             if "token_version" not in cols:
                 self._conn.execute("ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0")
+            self._drop_moderator_role()
+
+    def _drop_moderator_role(self) -> None:
+        """3.6 : deux rôles seulement (superadmin, admin). Le rôle moderator est retiré.
+
+        SCHEMA ne crée la table que si elle manque : une base existante garde l'ancienne
+        contrainte CHECK. Il faut donc la reconstruire. Les comptes encore en moderator
+        deviennent admin (avec deux rôles, il n'y a pas de place en dessous) et chacun est
+        nommé dans le journal : c'est un gain de droits, il doit se voir.
+        """
+        sql = self._conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").fetchone()
+        if not sql or "moderator" not in sql["sql"]:
+            return
+        for row in self._conn.execute("SELECT username FROM users WHERE role = 'moderator'").fetchall():
+            log.warning("Rôle moderator retiré : le compte %r devient admin", row["username"])
+        self._conn.execute("PRAGMA foreign_keys=OFF")
+        try:
+            self._conn.executescript("""
+                BEGIN;
+                CREATE TABLE users_nouveau (
+                  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                  username    TEXT UNIQUE NOT NULL,
+                  password    TEXT NOT NULL,
+                  role        TEXT NOT NULL DEFAULT 'admin'
+                              CHECK (role IN ('superadmin', 'admin')),
+                  created_at  TEXT NOT NULL,
+                  token_version INTEGER NOT NULL DEFAULT 0
+                );
+                INSERT INTO users_nouveau (id, username, password, role, created_at, token_version)
+                  SELECT id, username, password,
+                         CASE WHEN role = 'superadmin' THEN 'superadmin' ELSE 'admin' END,
+                         created_at, token_version
+                  FROM users;
+                DROP TABLE users;
+                ALTER TABLE users_nouveau RENAME TO users;
+                COMMIT;
+            """)
+        finally:
+            self._conn.execute("PRAGMA foreign_keys=ON")
+        # Les clés étrangères ont été rendues muettes le temps du remplacement : on vérifie
+        # qu'aucune n'a été cassée (account_requests.reviewed_by pointe sur users.id).
+        casse = self._conn.execute("PRAGMA foreign_key_check").fetchall()
+        if casse:
+            raise RuntimeError(f"Migration des rôles : clés étrangères cassées ({casse!r})")
 
     def all(self, sql: str, params: Iterable[Any] = ()) -> list[dict[str, Any]]:
         with self._lock:

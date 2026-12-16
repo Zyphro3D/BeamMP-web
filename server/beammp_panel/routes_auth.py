@@ -6,8 +6,9 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.routing import Route
 
+from . import premier_demarrage
 from . import config as C
-from .db import db, now_iso
+from .db import db
 from .security import (COOKIE_NAME, TOKEN_TTL_S, ApiError, dummy_verify, hash_password, limiter,
                        revoke_tokens, require_auth, sign_token, verify_password)
 from .security import authenticate
@@ -59,19 +60,6 @@ async def me(request: Request):
     return ok({"user": {"id": user["id"], "username": user["username"], "role": user["role"]}})
 
 
-async def request_account(request: Request):
-    limiter.check(request, "request-account", 5, 60)
-    body = await json_body(request)
-    username = require_str(body, "beammp_username", 1, 100)
-    if not db().one("SELECT id FROM known_players WHERE beammp_username = ?", [username]):
-        raise ApiError(400, "Ce nom de joueur est inconnu. Connectez-vous au serveur BeamMP d'abord.")
-    if db().one("SELECT id FROM account_requests WHERE beammp_username = ? AND status IN ('pending', 'approved')",
-                [username]):
-        raise ApiError(409, "Une demande existe déjà pour ce joueur.")
-    db().run("INSERT INTO account_requests (beammp_username, requested_at) VALUES (?, ?)", [username, now_iso()])
-    return ok({"message": "Demande envoyée. En attente de validation par un SuperAdmin."})
-
-
 async def change_password(request: Request):
     user = require_auth(request)
     limiter.check(request, "password", 5, 60)
@@ -86,6 +74,8 @@ async def change_password(request: Request):
     if not good:
         raise ApiError(401, "Mot de passe actuel incorrect")
     db().run("UPDATE users SET password = ? WHERE id = ?", [await run_in_threadpool(hash_password, new), user["id"]])
+    # Le mot de passe noté au premier démarrage n'a plus cours : son fichier part.
+    premier_demarrage.oublier_premier_acces(C.config.data_dir, user["username"])
     # Les autres sessions de ce compte tombent ; celle-ci reçoit un jeton neuf.
     revoke_tokens(user["id"])
     response = ok({"ok": True})
@@ -97,6 +87,5 @@ routes = [
     Route("/api/auth/login", login, methods=["POST"]),
     Route("/api/auth/logout", logout, methods=["POST"]),
     Route("/api/auth/me", me, methods=["GET"]),
-    Route("/api/auth/request-account", request_account, methods=["POST"]),
     Route("/api/auth/password", change_password, methods=["PATCH"]),
 ]

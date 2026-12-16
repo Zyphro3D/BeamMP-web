@@ -92,20 +92,34 @@ def test_legacy_scrypt_hash_is_migrated(client):
 
 
 def test_roles(client):
-    db().run("INSERT INTO users (username, password, role, created_at) VALUES ('modo', ?, 'moderator', 'x')",
-             [hash_password("motdepasse-modo")])
-    login(client, "modo", "motdepasse-modo")
+    """Deux rôles depuis la 3.6 : l'admin tient le jeu, le super-admin tient la machine."""
+    db().run("INSERT INTO users (username, password, role, created_at) VALUES ('chef', ?, 'admin', 'x')",
+             [hash_password("motdepasse-chef")])
+    login(client, "chef", "motdepasse-chef")
+    # Ce qui est le métier de l'admin : mods, cartes, journaux, réglages du serveur de jeu.
     assert client.get("/api/i/default/mods").status_code == 200
-    assert client.get("/api/i/default/logs").status_code == 403
-    assert client.patch("/api/i/default/config", json={"Name": "x"}).status_code == 403
+    assert client.get("/api/i/default/logs").status_code == 200
+    assert client.patch("/api/i/default/config", json={"Name": "x"}).status_code == 200
+    # Ce qui reste au super-admin : les comptes, la clé du serveur, la mise à jour du panneau.
     assert client.get("/api/admin/users").status_code == 403
-    assert client.get("/api/admin/i/default/plugins").status_code == 403
+    assert client.get("/api/admin/install").status_code == 403
+    assert client.patch("/api/i/default/config", json={"AuthKey": "vole"}).status_code == 403
+    assert client.post("/api/panel/update/install").status_code == 403
     client.cookies.clear()
     assert client.get("/api/i/default/mods").status_code == 401
 
 
+def test_role_moderator_is_refused(admin):
+    """Le rôle n'existe plus : ni à la création d'un compte, ni par changement de rôle."""
+    assert admin.post("/api/admin/users",
+                      json={"username": "Modo", "password": "motdepasse-modo",
+                            "role": "moderator"}).status_code == 400
+    zed = admin.post("/api/admin/users", json={"username": "Zed", "password": "motdepasse-zed"}).json()
+    assert admin.patch(f"/api/admin/users/{zed['id']}/role", json={"role": "moderator"}).status_code == 400
+
+
 def test_role_change_applies_immediately(admin):
-    db().run("UPDATE users SET role = 'moderator' WHERE username = 'boss'")
+    db().run("UPDATE users SET role = 'admin' WHERE username = 'boss'")
     assert admin.get("/api/admin/users").status_code == 403
 
 
@@ -123,7 +137,7 @@ def test_superadmin_creates_an_account(client, admin):
     """Compte créé dans Admin sans demande d'un joueur connu (#4932)."""
     r = admin.post("/api/admin/users", json={"username": " Copilote ", "password": "motdepasse-copi"})
     assert r.status_code == 200, r.text
-    assert r.json()["username"] == "Copilote" and r.json()["role"] == "moderator"
+    assert r.json()["username"] == "Copilote" and r.json()["role"] == "admin"
     assert admin.post("/api/admin/users", json={"username": "copilote", "password": "motdepasse-copi"}).status_code == 409
     assert admin.post("/api/admin/users", json={"username": "x", "password": "court"}).status_code == 400
     assert admin.post("/api/admin/users", json={"username": "y", "password": "motdepasse-y", "role": "dieu"}).status_code == 400
@@ -135,25 +149,28 @@ def test_superadmin_creates_an_account(client, admin):
     assert client.post("/api/admin/users", json={"username": "z", "password": "motdepasse-z"}).status_code == 403
 
 
-def test_account_request_flow(admin):
-    assert admin.post("/api/auth/request-account", json={"beammp_username": "Zed"}).status_code == 400
-    db().run("INSERT INTO known_players (instance_id, beammp_username, connection_count, first_seen) VALUES ('default', 'Zed', 3, 'x')")
-    assert "Demande envoyée" in admin.post("/api/auth/request-account", json={"beammp_username": "Zed"}).json()["message"]
-    assert admin.post("/api/auth/request-account", json={"beammp_username": "Zed"}).status_code == 409
-    reqs = admin.get("/api/admin/requests").json()
-    assert len(reqs) == 1 and reqs[0]["connection_count"] == 3
-    rid = reqs[0]["id"]
-    assert admin.post(f"/api/admin/requests/{rid}", json={"action": "approve", "password": "court"}).status_code == 400
-    assert admin.post(f"/api/admin/requests/{rid}", json={"action": "approve", "password": "motdepasse-zed"}).json() == {"approved": "Zed"}
-    assert admin.post(f"/api/admin/requests/{rid}", json={"action": "reject"}).status_code == 409
-    users = admin.get("/api/admin/users").json()
-    zed = next(u for u in users if u["username"] == "Zed")
-    assert zed["role"] == "moderator" and set(zed) == {"id", "username", "role", "created_at"}
-    assert admin.patch(f"/api/admin/users/{zed['id']}/role", json={"role": "admin"}).json()["role"] == "admin"
+def test_account_requests_are_gone(admin):
+    """3.6 : plus de demande de compte publique, ni d'écran d'approbation."""
+    db().run("INSERT INTO known_players (instance_id, beammp_username, connection_count, first_seen)"
+             " VALUES ('default', 'Zed', 3, 'x')")
+    # 404 ou 405 selon ce que la route attrape : dans les deux cas, plus aucun traitement.
+    assert admin.post("/api/auth/request-account", json={"beammp_username": "Zed"}).status_code in (404, 405)
+    assert admin.get("/api/admin/requests").status_code in (404, 405)
+    assert admin.post("/api/admin/requests/1", json={"action": "approve"}).status_code in (404, 405)
+    assert db().one("SELECT COUNT(*) AS n FROM account_requests")["n"] == 0
+    # Aucune demande ne peut donc plus créer de compte.
+    assert all(u["username"] != "Zed" for u in admin.get("/api/admin/users").json())
+
+
+def test_superadmin_manages_accounts(admin):
+    """Le seul chemin qui reste : le super-admin crée, change le rôle, remet le mot de passe."""
+    zed = admin.post("/api/admin/users", json={"username": "Zed", "password": "motdepasse-zed"}).json()
+    assert zed["role"] == "admin" and set(zed) == {"id", "username", "role", "created_at"}
+    assert admin.patch(f"/api/admin/users/{zed['id']}/role", json={"role": "superadmin"}).json()["role"] == "superadmin"
     assert admin.patch(f"/api/admin/users/{zed['id']}/role", json={"role": "roi"}).status_code == 400
     assert admin.patch(f"/api/admin/users/{zed['id']}/password", json={"password": "encore-un-mdp"}).status_code == 200
-    me = next(u for u in users if u["username"] == "boss")
-    assert admin.delete(f"/api/admin/users/{me['id']}").status_code == 400
+    moi = next(u for u in admin.get("/api/admin/users").json() if u["username"] == "boss")
+    assert admin.delete(f"/api/admin/users/{moi['id']}").status_code == 400  # on ne se supprime pas
     assert admin.delete(f"/api/admin/users/{zed['id']}").json() == {"deleted": True}
 
 
@@ -393,10 +410,30 @@ def test_level_id_ambiguous_or_absent():
 
 # ── Config, journaux, alertes ──────────────────────────────────
 
+def test_authkey_write_rules(admin, client, env):
+    # Super-admin : la clé s'écrit.
+    assert admin.patch("/api/i/default/config", json={"AuthKey": "cle-neuve"}).json() == {"updated": True}
+    assert 'AuthKey = "cle-neuve"' in (env / "ServerConfig.toml").read_text()
+    # Valeur vide = « je ne la change pas », surtout pas « je l'efface ».
+    assert admin.patch("/api/i/default/config", json={"AuthKey": "  "}).json() == {"updated": True}
+    assert 'AuthKey = "cle-neuve"' in (env / "ServerConfig.toml").read_text()
+    # Un admin ordinaire ne touche pas à la clé du serveur de jeu.
+    admin.post("/api/admin/users", json={"username": "Chef", "password": "motdepasse-chef", "role": "admin"})
+    admin.post("/api/auth/logout")
+    chef = login(client, "Chef", "motdepasse-chef")
+    assert chef.patch("/api/i/default/config", json={"AuthKey": "vole"}).status_code == 403
+    assert chef.patch("/api/i/default/config", json={"Name": "Renomme"}).json() == {"updated": True}
+    assert 'AuthKey = "cle-neuve"' in (env / "ServerConfig.toml").read_text()
+
+
 def test_config_whitelist_and_types(admin, env):
     cfg = admin.get("/api/i/default/config").json()
     assert "AuthKey" not in cfg and cfg["Name"] == "Serveur test" and cfg["Private"] == "true"
-    assert admin.patch("/api/i/default/config", json={"AuthKey": "x"}).status_code == 400
+    assert cfg["AuthKeySet"] == "true"  # l'existence de la clé est dite, jamais sa valeur
+    assert cfg["Port"] and cfg["Map"]  # lisibles, mais en lecture seule (voir plus bas)
+    # Port et Map sont décidés par le panneau : les écrire ici créerait une seconde vérité.
+    assert admin.patch("/api/i/default/config", json={"Port": "30999"}).status_code == 400
+    assert admin.patch("/api/i/default/config", json={"Map": "/levels/pwn/info.json"}).status_code == 400
     assert admin.patch("/api/i/default/config",
                        json={"Private": "false", "MaxPlayers": "12", "Name": 'Le "Zyphro"\nAuthKey = "pwn"',
                              "Tags": "Freeroam"}).json() == {"updated": True}

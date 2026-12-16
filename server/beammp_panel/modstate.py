@@ -180,7 +180,20 @@ def activate_map(inst: InstanceConfig, map_id: str, mod_id: int | None = None) -
 # Clés exposées au panel. Port, AuthKey, IP, ResourceFolder,
 # InformationPacket et AllowGuests restent dehors exprès : une faute de
 # frappe coupe le serveur ou divulgue la clé AuthKey.
-ALLOWED_CONFIG_KEYS = ["Name", "Description", "MaxPlayers", "MaxCars", "Private", "LogChat", "Tags", "Debug"]
+ALLOWED_CONFIG_KEYS = ["Name", "Description", "MaxPlayers", "MaxCars", "Private", "LogChat", "Tags", "Debug",
+                       "AuthKey"]
+
+# Clés que le panneau montre sans les laisser changer ici, parce qu'elles sont décidées ailleurs :
+# le port vient du panneau lui-même (écran Serveurs ou fichier d'installation ; c'est lui qui
+# interroge le serveur sur ce port), et la carte se change dans l'écran Cartes. Les écrire ici
+# ferait deux vérités, dont une fausse (refonte 12/2026, P10/P11).
+READONLY_CONFIG_KEYS = ["Port", "Map"]
+
+# Jamais renvoyée au navigateur, par personne : on ne dit que « elle est posée » ou non.
+SECRET_CONFIG_KEYS = {"AuthKey"}
+
+# Ce que le panneau a le droit de lire dans le fichier.
+READABLE_CONFIG_KEYS = [k for k in ALLOWED_CONFIG_KEYS if k not in SECRET_CONFIG_KEYS] + READONLY_CONFIG_KEYS
 
 CONFIG_KEY_TOML_TYPE = {
     "Private": "boolean", "LogChat": "boolean", "Debug": "boolean",
@@ -212,13 +225,26 @@ def format_toml_value(key: str, value: str) -> str:
 
 
 def read_config_entries(content: str) -> dict[str, str]:
+    """Ce que le navigateur reçoit du ServerConfig.toml.
+
+    Liste blanche, et **jamais** une valeur secrète : l'AuthKey ne sort pas d'ici, même tronquée.
+    À la place, `AuthKeySet` dit seulement si une clé est posée, pour que l'écran puisse écrire
+    « Enregistrée — laisser vide pour la garder ».
+    """
     entries: dict[str, str] = {}
+    secrets_poses: dict[str, bool] = {}
     for line in content.split("\n"):
         m = re.match(r"^(\w+)\s*=\s*(.+)$", line.rstrip("\r"))
-        # Même liste blanche qu'à l'écriture : le fichier contient la clé
-        # AuthKey, qui ne doit jamais atteindre le navigateur.
-        if m and m.group(1) in ALLOWED_CONFIG_KEYS:
-            entries[m.group(1)] = re.sub(r"^[\"']|[\"']$", "", m.group(2).strip()).strip()
+        if not m:
+            continue
+        cle = m.group(1)
+        valeur = re.sub(r"^[\"']|[\"']$", "", m.group(2).strip()).strip()
+        if cle in SECRET_CONFIG_KEYS:
+            secrets_poses[cle] = bool(valeur)
+        elif cle in READABLE_CONFIG_KEYS:
+            entries[cle] = valeur
+    for cle in SECRET_CONFIG_KEYS:
+        entries[f"{cle}Set"] = "true" if secrets_poses.get(cle) else "false"
     return entries
 
 

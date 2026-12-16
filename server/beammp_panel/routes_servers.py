@@ -13,6 +13,7 @@ from typing import Awaitable, Callable
 from starlette.requests import Request
 from starlette.routing import Route
 
+from . import audit
 from . import config as C
 from . import servers, supervisor, updater
 from .activity import log_activity
@@ -95,6 +96,7 @@ async def add_server(request: Request):
             started, error = False, str(err)
     log_activity(inst.id, "server_added", f"Serveur ajouté · {inst.name}",
                  params={"name": inst.name, "port": entry["port"]}, user=user.get("username"))
+    audit.ecrire(request, user, "serveur_ajoute", inst.name, inst.id)
     return ok({"server": await _describe(inst), "started": started, "error": error}, 201)
 
 
@@ -121,6 +123,7 @@ async def remove_server(request: Request):
         C.config.instances[:] = [i for i in C.config.instances if i.id != inst.id]
     log_activity(_base().id, "server_removed", f"Serveur retiré · {inst.name}",
                  params={"name": inst.name}, user=user.get("username"))
+    audit.ecrire(request, user, "serveur_retire", inst.name, inst.id, {"archive": str(dest)})
     return ok({"archived": dest})
 
 

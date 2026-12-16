@@ -125,7 +125,7 @@ def require_auth(request: Request) -> dict[str, Any]:
 
 
 def require_admin(request: Request) -> dict[str, Any]:
-    """superadmin/admin seulement : moderator reste en lecture seule."""
+    """Tout compte du panneau (superadmin ou admin) ; les deux seuls rôles depuis la 3.6."""
     user = authenticate(request)
     if user["role"] not in ("superadmin", "admin"):
         raise ApiError(403, "Forbidden")
