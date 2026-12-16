@@ -48,7 +48,9 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         "SUPERADMIN_PASSWORD": "motdepasse-boss",
     }.items():
         monkeypatch.setenv(key, value)
-    for key in ("INSTANCES", "BEAMMP_SERVER_IP", "BEAMMP_SERVER_PORT", "BEAMMP_AGENT_URL", "DISCORD_WEBHOOK_URL",
+    # INSTANCE_NAME : l'assistant de l'appli Windows l'écrit dans l'environnement du processus
+    # (appmode.py, os.environ.setdefault) ; sans ce nettoyage il fuit d'un test au suivant.
+    for key in ("INSTANCES", "INSTANCE_NAME", "BEAMMP_SERVER_IP", "BEAMMP_SERVER_PORT", "BEAMMP_AGENT_URL", "DISCORD_WEBHOOK_URL",
                 "BEAMMP_SERVER_EXE", "BEAMMP_RUNNER_URL", "BEAMMP_RUNNER_TOKEN", "BEAMMP_SERVERS_PATH",
                 "BEAMMP_LIBRARY_PATH"):
         monkeypatch.delenv(key, raising=False)

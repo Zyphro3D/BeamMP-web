@@ -19,8 +19,9 @@ from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from . import (VERSION, appmode, library, logwatch, modstate, routes_admin, routes_app, routes_auth, routes_dashboard, routes_discord,
-               routes_earth, routes_presets, routes_public, routes_servers, supervisor, updater)
+from . import (VERSION, appmode, audit, backup, library, logwatch, modstate, panellog, premier_demarrage, reglages_panneau, routes_admin, routes_app, routes_auth, routes_dashboard, routes_discord,
+               routes_console, routes_earth, routes_overview, routes_presets, routes_public, routes_servers, supervisor,
+               updater)
 from . import config as C
 from .db import db, init_db, now_iso
 from .security import ApiError, hash_password
@@ -169,9 +170,16 @@ def _is_placeholder(value: str) -> bool:
 
 def check_startup() -> None:
     secret = C.config.jwt_secret
-    if not secret or _is_placeholder(secret):
-        raise SystemExit("[FATAL] JWT_SECRET doit être une valeur aléatoire forte (openssl rand -hex 32), "
-                         "pas la valeur d'exemple de .env.example")
+    if not secret:
+        # Aucun JWT_SECRET : le panneau fabrique sa clé dans DATA_DIR et la relit
+        # aux démarrages suivants. Plus besoin d'un .env écrit à la main.
+        C.config.jwt_secret = secret = premier_demarrage.cle_de_session(C.config.data_dir)
+    if _is_placeholder(secret):
+        # Valeur posée explicitement, mais c'est celle du dépôt : quiconque l'a lue
+        # pourrait signer des jetons. On le dit plutôt que de l'ignorer en silence,
+        # sinon un .env à moitié rempli passerait pour un .env correct.
+        raise SystemExit("[FATAL] JWT_SECRET est la valeur d'exemple de .env.example. Mettez une valeur aléatoire "
+                         "forte (openssl rand -hex 32), ou retirez la ligne : le panneau fabrique sa clé tout seul.")
     if len(secret) < 32:
         raise SystemExit("[FATAL] JWT_SECRET trop court — 32 caractères minimum")
     if not C.config.allowed_origin:
@@ -181,9 +189,25 @@ def check_startup() -> None:
 def create_initial_superadmin() -> None:
     username = os.environ.get("SUPERADMIN_USERNAME")
     password = os.environ.get("SUPERADMIN_PASSWORD")
-    if not username or not password:
-        return
     if db().one("SELECT COUNT(*) AS n FROM users")["n"] > 0:
+        return
+    if not username or not password:
+        if appmode.enabled():
+            # Appli Windows : l'assistant de premier lancement demande lui-même le
+            # compte et le mot de passe. En fabriquer un ici le court-circuiterait.
+            return
+        # Base vide et aucun compte annoncé dans l'environnement : plutôt qu'un
+        # panneau sans personne pour s'y connecter, on fabrique le compte et on
+        # écrit son mot de passe dans un fichier de DATA_DIR, lisible par le seul
+        # propriétaire. Il disparaît dès que le mot de passe est changé.
+        if username or password:
+            log.warning("SUPERADMIN_USERNAME et SUPERADMIN_PASSWORD vont par paire — compte fabriqué par le panneau")
+        username = username or premier_demarrage.COMPTE_PAR_DEFAUT
+        password = premier_demarrage.mot_de_passe_jetable()
+        db().run("INSERT INTO users (username, password, role, created_at) VALUES (?, ?, 'superadmin', ?)",
+                 [username, hash_password(password), now_iso()])
+        chemin = premier_demarrage.noter_premier_acces(C.config.data_dir, username, password, local_url())
+        log.warning("Premier démarrage : compte « %s » créé. Mot de passe dans %s", username, chemin)
         return
     if len(password) < 8:
         log.warning("SUPERADMIN_PASSWORD trop court (8 caractères minimum) — ignoré")
@@ -208,6 +232,8 @@ def _open_browser() -> None:
 
 
 def create_app(*, start_watchers: bool = True, frontend_dir: str | None = None) -> Starlette:
+    # Le journal du panneau est gardé en mémoire pour l'écran « Journaux » (P5).
+    panellog.install()
     frontend = frontend_dir if frontend_dir is not None else default_frontend_dir()
     images = C.config.images_path
     Path(images).mkdir(parents=True, exist_ok=True)
@@ -245,12 +271,14 @@ def create_app(*, start_watchers: bool = True, frontend_dir: str | None = None) 
 
     routes = [
         *routes_public.routes,
+        *routes_overview.routes,
         *routes_app.routes,
         *routes_auth.routes,
         *routes_dashboard.routes,
         *routes_admin.routes,
         *routes_presets.routes,
         *routes_discord.routes,
+        *routes_console.routes,
         *routes_earth.routes,
         *routes_servers.routes,
         Route("/images/thumb/{name}", thumb),
@@ -296,6 +324,18 @@ def create_app(*, start_watchers: bool = True, frontend_dir: str | None = None) 
         await stop_runtime()
         appmode.apply_to_environ()
         C.set_config(C.load_config())
+        reglages_panneau.appliquer()
+        # Rétention du journal d'audit (P8) : les lignes trop vieilles partent au démarrage.
+        # Un panneau qui tourne des mois ne doit pas garder un journal sans fin.
+        try:
+            partis = await asyncio.to_thread(audit.purge)
+            if partis:
+                log.info("Journal d'audit : %s lignes de plus de %s jours retirées", partis, audit.RETENTION_JOURS)
+        except Exception:      # un ménage raté ne doit pas empêcher le panel de démarrer
+            log.exception("Journal d'audit : ménage impossible")
+        # Une archive par jour (P9), tenue par le panneau lui-même : rien à installer à côté.
+        if start_watchers:
+            app.state.backup_task = asyncio.get_running_loop().create_task(backup.boucle_quotidienne())
         await start_runtime()
 
     routes_app.reload_runtime = reload_runtime
@@ -303,6 +343,9 @@ def create_app(*, start_watchers: bool = True, frontend_dir: str | None = None) 
     @contextlib.asynccontextmanager
     async def lifespan(app):
         init_db(C.config.db_path)
+        # Réglages rangés en base : ils recouvrent ce que load_config() a lu dans
+        # l'environnement, la base n'étant pas ouverte à ce moment-là.
+        reglages_panneau.appliquer()
         create_initial_superadmin()
         try:
             await asyncio.to_thread(modstate.repair_map_ids, C.config.instances)
@@ -317,6 +360,17 @@ def create_app(*, start_watchers: bool = True, frontend_dir: str | None = None) 
         migration.add_done_callback(lambda task: task.cancelled() or not task.exception() or log.error(
             "Rangement dans la bibliothèque de mods impossible", exc_info=task.exception()))
         app.state.library_migration = migration
+        # Rétention du journal d'audit (P8) : les lignes trop vieilles partent au démarrage.
+        # Un panneau qui tourne des mois ne doit pas garder un journal sans fin.
+        try:
+            partis = await asyncio.to_thread(audit.purge)
+            if partis:
+                log.info("Journal d'audit : %s lignes de plus de %s jours retirées", partis, audit.RETENTION_JOURS)
+        except Exception:      # un ménage raté ne doit pas empêcher le panel de démarrer
+            log.exception("Journal d'audit : ménage impossible")
+        # Une archive par jour (P9), tenue par le panneau lui-même : rien à installer à côté.
+        if start_watchers:
+            app.state.backup_task = asyncio.get_running_loop().create_task(backup.boucle_quotidienne())
         await start_runtime()
         if appmode.layout():
             updater.mark_healthy_later()

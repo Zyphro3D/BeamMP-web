@@ -205,7 +205,8 @@ def load_config() -> Config:
     return Config(
         port=env_int("PORT", 3000),
         host=env("HOST", "0.0.0.0"),
-        jwt_secret=env("JWT_SECRET", "change-me"),
+        # Vide par défaut : check_startup() fabrique alors la clé dans DATA_DIR (premier_demarrage.py).
+        jwt_secret=env("JWT_SECRET"),
         allowed_origin=env("ALLOWED_ORIGIN"),
         images_path=env("IMAGES_PATH", str(Path(data_dir) / "images")),
         db_path=env("DB_PATH", str(Path(data_dir) / "panel.db")),

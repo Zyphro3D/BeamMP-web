@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import os
 import re
 import shutil
@@ -9,14 +11,23 @@ import zipfile
 
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
+from starlette.responses import FileResponse, PlainTextResponse
 from starlette.routing import Route
 
 from . import config as C
 from .analyzer import analyze_metadata, analyze_zip, level_id
 from .db import db, dumps, now_iso
 from .modstate import activate_map, valid_map_id
+from .status import online_players
 from . import library
+from . import panellog
+from . import audit
+from . import backup
+from . import premier_demarrage
+from . import reglages_panneau
 from .files import (delete_file, list_files, read_text, resolve_within, safe_basename)
+from .install_vars import cle_reglage as cle_reglage_install
+from .install_vars import lister as lister_install
 from .security import ApiError, hash_password, require_admin, require_auth, require_superadmin, revoke_tokens
 from .web import instance_or_404, int_param, json_body, ok, require_str
 
@@ -24,56 +35,9 @@ INACTIVE_DIRS = {"map": "inactive_map", "mod": "inactive_mod", "vehicle": "inact
 ANALYZE_EXISTING_BATCH = 300
 
 
-# ── Demandes de compte ─────────────────────────────────────────
-
-async def list_requests(request: Request):
-    require_superadmin(request)
-    # Une ligne par demande : la v2 joignait known_players sur le pseudo
-    # seul et dupliquait la demande pour chaque instance où le joueur était
-    # connu. On agrège donc les compteurs toutes instances confondues.
-    return ok(db().all(
-        """SELECT ar.*, kp.connection_count, kp.first_seen, kp.last_seen
-           FROM account_requests ar
-           LEFT JOIN (SELECT beammp_username, SUM(connection_count) AS connection_count,
-                             MIN(first_seen) AS first_seen, MAX(last_seen) AS last_seen
-                      FROM known_players GROUP BY beammp_username) kp
-             ON kp.beammp_username = ar.beammp_username
-           ORDER BY ar.requested_at DESC"""))
-
-
-async def review_request(request: Request):
-    reviewer = require_superadmin(request)
-    req_id = int_param(request, "id")
-    body = await json_body(request)
-    action = body.get("action")
-    password = body.get("password")
-    row = db().one("SELECT * FROM account_requests WHERE id = ?", [req_id])
-    if not row:
-        raise ApiError(404, "Not found")
-    if row["status"] != "pending":
-        raise ApiError(409, "Already processed")
-
-    if action == "approve":
-        if not isinstance(password, str) or not (8 <= len(password) <= 200):
-            raise ApiError(400, "Password required (8 to 200 chars)")
-        # « Boss » à côté de « boss » : un sosie d'un compte existant est refusé.
-        if db().one("SELECT id FROM users WHERE username = ? COLLATE NOCASE", [row["beammp_username"]]):
-            raise ApiError(409, f'Le nom d\'utilisateur "{row["beammp_username"]}" est déjà pris')
-        pw_hash = await run_in_threadpool(hash_password, password)
-        # Moindre privilège : un compte demandé par un joueur démarre en
-        # moderator (lecture seule) ; la promotion est un choix du SuperAdmin.
-        cur = db().run("INSERT OR IGNORE INTO users (username, password, role, created_at) VALUES (?, ?, 'moderator', ?)",
-                       [row["beammp_username"], pw_hash, now_iso()])
-        if cur.rowcount == 0:
-            raise ApiError(409, f'Le nom d\'utilisateur "{row["beammp_username"]}" est déjà pris')
-        db().run("UPDATE account_requests SET status = 'approved', reviewed_by = ?, reviewed_at = ? WHERE id = ?",
-                 [reviewer["id"], now_iso(), req_id])
-        return ok({"approved": row["beammp_username"]})
-    if action == "reject":
-        db().run("UPDATE account_requests SET status = 'rejected', reviewed_by = ?, reviewed_at = ? WHERE id = ?",
-                 [reviewer["id"], now_iso(), req_id])
-        return ok({"rejected": row["beammp_username"]})
-    raise ApiError(400, "action must be approve or reject")
+# Les demandes de compte publiques ont été retirées en 3.6 : avec deux rôles, approuver une
+# demande donnerait le panneau entier. Les comptes sont créés par le super-admin plus bas
+# (create_user). La table account_requests reste en base, avec son historique.
 
 
 # ── Joueurs et utilisateurs ────────────────────────────────────
@@ -94,16 +58,16 @@ async def list_users(request: Request):
 
 async def create_user(request: Request):
     """Compte créé directement par le SuperAdmin (#4932), sans demande d'un joueur connu du serveur."""
-    require_superadmin(request)
+    moi = require_superadmin(request)
     body = await json_body(request)
     username = require_str(body, "username", 1, 100).strip()
     password = body.get("password")
-    role = body.get("role", "moderator")
+    role = body.get("role", "admin")
     if not username or any(ord(c) < 32 for c in username):
         raise ApiError(400, "Nom d'utilisateur invalide")
     if not isinstance(password, str) or not (8 <= len(password) <= 200):
         raise ApiError(400, "Password required (8 to 200 chars)")
-    if role not in ("superadmin", "admin", "moderator"):
+    if role not in ("superadmin", "admin"):
         raise ApiError(400, "Invalid role")
     # « Boss » à côté de « boss » : un sosie d'un compte existant est refusé (comme à l'approbation d'une demande).
     if db().one("SELECT id FROM users WHERE username = ? COLLATE NOCASE", [username]):
@@ -113,14 +77,15 @@ async def create_user(request: Request):
                    [username, pw_hash, role, now_iso()])
     if cur.rowcount == 0:
         raise ApiError(409, f'Le nom d\'utilisateur "{username}" est déjà pris')
+    audit.ecrire(request, moi, "compte_cree", username, details={"role": role})
     return ok(db().one("SELECT id, username, role, created_at FROM users WHERE username = ?", [username]))
 
 
 async def set_role(request: Request):
-    require_superadmin(request)
+    moi = require_superadmin(request)
     user_id = int_param(request, "id")
     role = (await json_body(request)).get("role")
-    if role not in ("superadmin", "admin", "moderator"):
+    if role not in ("superadmin", "admin"):
         raise ApiError(400, "Invalid role")
     with db().transaction():
         target = db().one("SELECT role FROM users WHERE id = ?", [user_id])
@@ -132,11 +97,14 @@ async def set_role(request: Request):
             raise ApiError(409, "Impossible de retirer le dernier SuperAdmin")
         db().run("UPDATE users SET role = ? WHERE id = ?", [role, user_id])
     revoke_tokens(user_id)
-    return ok(db().one("SELECT id, username, role FROM users WHERE id = ?", [user_id]))
+    apres = db().one("SELECT id, username, role FROM users WHERE id = ?", [user_id])
+    audit.ecrire(request, moi, "role_change", apres["username"],
+                 details={"avant": target["role"], "apres": role})
+    return ok(apres)
 
 
 async def reset_password(request: Request):
-    require_superadmin(request)
+    moi = require_superadmin(request)
     user_id = int_param(request, "id")
     password = (await json_body(request)).get("password")
     if not isinstance(password, str) or not (8 <= len(password) <= 200):
@@ -146,7 +114,11 @@ async def reset_password(request: Request):
     if cur.rowcount == 0:
         raise ApiError(404, "Not found")
     revoke_tokens(user_id)  # les sessions déjà ouvertes sur ce compte tombent
-    return ok(db().one("SELECT id, username, role FROM users WHERE id = ?", [user_id]))
+    apres = db().one("SELECT id, username, role FROM users WHERE id = ?", [user_id])
+    premier_demarrage.oublier_premier_acces(C.config.data_dir, apres["username"])
+    # Le mot de passe lui-même n'entre évidemment pas dans le journal.
+    audit.ecrire(request, moi, "mot_de_passe_change", apres["username"])
+    return ok(apres)
 
 
 async def delete_user(request: Request):
@@ -154,7 +126,9 @@ async def delete_user(request: Request):
     user_id = int_param(request, "id")
     if me["id"] == user_id:
         raise ApiError(400, "Cannot delete yourself")
+    vise = db().one("SELECT username FROM users WHERE id = ?", [user_id])
     db().run("DELETE FROM users WHERE id = ?", [user_id])
+    audit.ecrire(request, me, "compte_supprime", (vise or {}).get("username", str(user_id)))
     return ok({"deleted": True})
 
 
@@ -570,10 +544,206 @@ async def analyze_existing(request: Request):
     return ok(await run_in_threadpool(_analyze_existing, inst))
 
 
+async def install_settings(request: Request):
+    """Les réglages du fichier d'installation. Super-admin seulement, secrets masqués."""
+    require_superadmin(request)
+    return ok({"variables": lister_install()})
+
+
+async def patch_install_settings(request: Request):
+    """Change une des variables que le panneau sait ranger dans sa base.
+
+    Les autres restent en lecture : elles sont lues avant l'ouverture de la base,
+    ou au lancement du serveur web. Une valeur vidée fait repasser la variable à
+    ce que dit l'environnement, plutôt que de la forcer à vide.
+    """
+    utilisateur = require_superadmin(request)
+    body = await json_body(request)
+    cle = require_str(body, "cle", 1, 64)
+    reglage = cle_reglage_install(cle)
+    if not reglage:
+        raise ApiError(400, "Cette variable ne se change pas depuis le panneau")
+    brut = body.get("valeur")
+    genre = reglages_panneau.CHAMPS[reglage][1]
+    if brut is None or brut == "":
+        valeur = None
+    elif genre == "booleen":
+        if brut not in (True, False, "true", "false"):
+            raise ApiError(400, "Valeur attendue : true ou false")
+        valeur = "true" if brut in (True, "true") else "false"
+    else:
+        if not isinstance(brut, str) or len(brut) > 500:
+            raise ApiError(400, "Valeur attendue : texte de 500 caractères au plus")
+        valeur = brut.strip()
+    reglages_panneau.ecrire(reglage, valeur)
+    reglages_panneau.appliquer()
+    # Le journal d'audit nomme la variable, jamais la valeur : certaines sont des adresses internes.
+    audit.ecrire(request, utilisateur, "reglage_panneau", cle)
+    return ok({"variables": lister_install(),
+               "redemarrage": reglage in reglages_panneau.REDEMARRAGE})
+
+
+async def panel_logs(request: Request):
+    """Le journal du panneau lui-même (P5), gardé en mémoire par panellog.
+
+    Super-admin seulement : ces lignes nomment des chemins, des services et des erreurs internes.
+    """
+    require_superadmin(request)
+    raw = request.query_params.get("lines", "500")
+    n = int(raw) if raw.isdigit() and int(raw) > 0 else 500
+    return ok({"lines": panellog.lines(min(n, panellog.MAX))})
+
+
+async def player_card(request: Request):
+    """Fiche d'un joueur (P6) : ce que le panneau sait de lui, et ce que les admins ont noté.
+
+    Les totaux viennent de `known_players` (déjà tenus à jour), l'historique de `player_sessions`.
+    Rien n'est calculé à la volée sur le journal : l'écran doit s'ouvrir vite même sur 88 Go.
+    """
+    require_auth(request)
+    inst = instance_or_404(request.path_params["instanceId"])
+    nom = request.path_params["username"]
+    joueur = db().one(
+        "SELECT * FROM known_players WHERE instance_id = ? AND beammp_username = ?", [inst.id, nom])
+    if not joueur:
+        raise ApiError(404, "Joueur inconnu de ce serveur")
+    sessions = db().all(
+        "SELECT joined_at, left_at, seconds FROM player_sessions "
+        "WHERE instance_id = ? AND beammp_username = ? ORDER BY joined_at DESC LIMIT 50",
+        [inst.id, nom])
+    note = db().one(
+        "SELECT note, watched, updated_at, updated_by FROM player_notes "
+        "WHERE instance_id = ? AND beammp_username = ?", [inst.id, nom])
+    return ok({
+        "player": joueur,
+        "sessions": sessions,
+        "online": nom in online_players(inst.id),
+        "note": (note or {}).get("note", ""),
+        "watched": bool((note or {}).get("watched", 0)),
+        "noteUpdatedAt": (note or {}).get("updated_at"),
+        "noteUpdatedBy": (note or {}).get("updated_by"),
+    })
+
+
+async def patch_player_card(request: Request):
+    """La note et le suivi d'un joueur. Réservé aux admins : c'est un jugement sur quelqu'un.
+
+    Le blocage n'est volontairement pas ici : il ne sera vrai qu'avec le greffon en jeu (lot 5).
+    """
+    user = require_admin(request)
+    inst = instance_or_404(request.path_params["instanceId"])
+    nom = request.path_params["username"]
+    if not db().one("SELECT 1 AS un FROM known_players WHERE instance_id = ? AND beammp_username = ?",
+                    [inst.id, nom]):
+        raise ApiError(404, "Joueur inconnu de ce serveur")
+    body = await json_body(request)
+    note = body.get("note", "")
+    if not isinstance(note, str) or len(note) > 2000:
+        raise ApiError(400, "Note invalide (2000 caractères au plus)")
+    watched = 1 if body.get("watched") else 0
+    db().run(
+        "INSERT INTO player_notes (instance_id, beammp_username, note, watched, updated_at, updated_by) "
+        "VALUES (?, ?, ?, ?, ?, ?) "
+        "ON CONFLICT (instance_id, beammp_username) DO UPDATE SET "
+        "note = excluded.note, watched = excluded.watched, "
+        "updated_at = excluded.updated_at, updated_by = excluded.updated_by",
+        [inst.id, nom, note, watched, now_iso(), user["username"]])
+    audit.ecrire(request, user, "note_joueur", nom, inst.id, {"suivi": bool(watched)})
+    return ok({"note": note, "watched": bool(watched)})
+
+
+async def audit_log(request: Request):
+    """Le journal d'audit (P8), réservé au super-admin : il dit qui a fait quoi, et d'où."""
+    require_superadmin(request)
+    raw = request.query_params.get("limit", "200")
+    limite = int(raw) if raw.isdigit() and int(raw) > 0 else 200
+    return ok({"lines": audit.lire(limite,
+                                   request.query_params.get("action", ""),
+                                   request.query_params.get("user", ""),
+                                   request.query_params.get("q", "")),
+               "retentionDays": audit.RETENTION_JOURS})
+
+
+async def audit_export(request: Request):
+    """Le même journal en CSV, pour le garder hors du panneau (P8 : export)."""
+    require_superadmin(request)
+    lignes = audit.lire(5000,
+                        request.query_params.get("action", ""),
+                        request.query_params.get("user", ""),
+                        request.query_params.get("q", ""))
+    tampon = io.StringIO()
+    plume = csv.writer(tampon, delimiter=";")
+    plume.writerow(["quand", "qui", "quoi", "sur", "serveur", "adresse", "details"])
+    for l in lignes:
+        plume.writerow([l["at"], l["username"], l["action"], l["target"],
+                        l["instance_id"], l["ip"], l["details"]])
+    return PlainTextResponse(
+        tampon.getvalue(), media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="journal-audit.csv"'})
+
+
+# ── Sauvegarde et restauration (P9) ────────────────────────────
+
+async def backups_list(request: Request):
+    require_superadmin(request)
+    return ok({"items": await run_in_threadpool(backup.lister), "kept": backup.GARDEES})
+
+
+async def backup_create(request: Request):
+    user = require_superadmin(request)
+    archive = await run_in_threadpool(backup.creer)
+    audit.ecrire(request, user, "sauvegarde_creee", archive["name"])
+    return ok(archive, 201)
+
+
+async def backup_verify(request: Request):
+    """Lue pour de vrai : une sauvegarde qu'on n'a jamais ouverte n'est pas une sauvegarde."""
+    require_superadmin(request)
+    nom = safe_basename(request.path_params["name"])
+    if not nom:
+        raise ApiError(400, "Nom d'archive invalide")
+    return ok(await run_in_threadpool(backup.verifier, nom))
+
+
+async def backup_restore(request: Request):
+    user = require_superadmin(request)
+    nom = safe_basename(request.path_params["name"])
+    if not nom:
+        raise ApiError(400, "Nom d'archive invalide")
+    try:
+        bilan = await run_in_threadpool(backup.restaurer, nom)
+    except ValueError as e:
+        # Archive refusée par la vérification : rien n'a été touché.
+        raise ApiError(409, f"Archive inutilisable : {e}")
+    except OSError as e:
+        raise ApiError(500, f"Restauration impossible : {e}")
+    audit.ecrire(request, user, "sauvegarde_restauree", nom, details={"filet": bilan["safety"]})
+    return ok(bilan)
+
+
+async def backup_download(request: Request):
+    """L'archive elle-même : une sauvegarde qui ne quitte jamais la machine ne protège de rien."""
+    require_superadmin(request)
+    nom = safe_basename(request.path_params["name"])
+    if not nom or not os.path.isfile(backup.chemin(nom)):
+        raise ApiError(404, "Archive introuvable")
+    return FileResponse(backup.chemin(nom), media_type="application/zip", filename=nom)
+
+
 routes = [
-    Route("/api/admin/requests", list_requests),
-    Route("/api/admin/requests/{id}", review_request, methods=["POST"]),
+    Route("/api/admin/panel-logs", panel_logs),
+    Route("/api/admin/audit", audit_log),
+    Route("/api/admin/backups", backups_list),
+    Route("/api/admin/backups", backup_create, methods=["POST"]),
+    Route("/api/admin/backups/{name}/verify", backup_verify, methods=["POST"]),
+    Route("/api/admin/backups/{name}/restore", backup_restore, methods=["POST"]),
+    Route("/api/admin/backups/{name}/download", backup_download),
+    Route("/api/admin/audit/export", audit_export),
+    Route("/api/admin/install", install_settings),
+    Route("/api/admin/install", patch_install_settings, methods=["PATCH"]),
     Route("/api/admin/players", list_players),
+    Route("/api/admin/i/{instanceId}/players/{username}", player_card),
+    Route("/api/admin/i/{instanceId}/players/{username}", patch_player_card, methods=["PATCH"]),
     Route("/api/admin/users", list_users),
     Route("/api/admin/users", create_user, methods=["POST"]),
     Route("/api/admin/users/{id}/role", set_role, methods=["PATCH"]),

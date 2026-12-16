@@ -206,13 +206,32 @@ Le bouton **Mettre à jour** du panel n'est disponible qu'avec `install.sh`.
 
 ## Configuration `.env`
 
-**Variables obligatoires avant le premier démarrage :**
+**Le fichier `.env` est facultatif depuis la 3.6.** Sans lui, le panneau démarre
+et se règle tout seul :
+
+- il fabrique sa clé de session dans `DATA_DIR/secret.key` au premier démarrage
+  et la relit ensuite, donc les sessions survivent aux redémarrages ;
+- il crée le compte `admin` et écrit son mot de passe dans
+  `DATA_DIR/premier-acces.txt`, lisible par le seul propriétaire du fichier et
+  retiré dès que ce mot de passe est changé depuis le panneau ;
+- cinq réglages se changent ensuite depuis l'écran **Fichier d'installation** du
+  panneau : `SERVER_DESCRIPTION`, `KOFI_URL`, `ALLOWED_ORIGIN`, `TRUST_PROXY`,
+  `COOKIE_SECURE`. Ce qui est réglé là est rangé dans la base et **l'emporte** sur
+  le `.env` ; le champ vidé rend la main au `.env`.
+
+Restent dans l'environnement les valeurs que le panneau doit connaître **avant**
+d'ouvrir sa base, ou au lancement du serveur web : `DATA_DIR`, `DB_PATH`, `HOST`,
+`PORT`, et les chemins BeamMP ci-dessous.
+
+**Variables conseillées si vous écrivez un `.env` :**
 
 ```env
 # Clé secrète JWT — générer avec : openssl rand -hex 32
+# Vide = le panneau fabrique la sienne. La valeur d'exemple du dépôt est refusée.
 JWT_SECRET=
 
-# Compte SuperAdmin créé automatiquement si la base est vide
+# Compte SuperAdmin créé si la base est vide
+# Vides tous les deux = compte « admin », mot de passe dans premier-acces.txt
 SUPERADMIN_USERNAME=admin
 SUPERADMIN_PASSWORD=
 ```
@@ -757,12 +776,12 @@ qu'une fois par site V1 source.
 | Variable | Défaut | Obligatoire | Description |
 |---|---|---|---|
 | `APP_PORT` | `3000` | | Port d'écoute du panel (côté hôte — voir aussi `PORT` ci-dessous) |
-| `JWT_SECRET` | — | **Oui** | Clé secrète JWT — min 32 chars (`openssl rand -hex 32`) |
-| `COOKIE_SECURE` | `false` | | Mettre `true` derrière un reverse proxy HTTPS |
-| `ALLOWED_ORIGIN` | — | | URL du panel pour CORS si domaine différent |
-| `TRUST_PROXY` | — | | Adresse/CIDR du reverse proxy en amont (ex. `127.0.0.1`), ou `true`. Laisser vide si le panel est exposé directement — sinon le rate-limit de login peut être contourné en forgeant `X-Forwarded-For` |
-| `SUPERADMIN_USERNAME` | — | | Login du superadmin (premier démarrage uniquement) |
-| `SUPERADMIN_PASSWORD` | — | | Mot de passe min 8 chars (premier démarrage uniquement) |
+| `JWT_SECRET` | fabriquée dans `DATA_DIR/secret.key` | | Clé secrète JWT — min 32 chars (`openssl rand -hex 32`). Vide = fabriquée au premier démarrage |
+| `COOKIE_SECURE` | `false` | | Mettre `true` derrière un reverse proxy HTTPS. **Réglable dans le panneau** (écran Fichier d'installation) |
+| `ALLOWED_ORIGIN` | — | | URL du panel pour CORS si domaine différent. **Réglable dans le panneau**, effet au redémarrage |
+| `TRUST_PROXY` | — | | Adresse/CIDR du reverse proxy en amont (ex. `127.0.0.1`), ou `true`. Laisser vide si le panel est exposé directement — sinon le rate-limit de login peut être contourné en forgeant `X-Forwarded-For`. **Réglable dans le panneau**, effet au redémarrage |
+| `SUPERADMIN_USERNAME` | `admin` | | Login du superadmin (premier démarrage uniquement) |
+| `SUPERADMIN_PASSWORD` | tiré au sort | | Mot de passe min 8 chars (premier démarrage uniquement). Vide = tiré au sort et écrit dans `DATA_DIR/premier-acces.txt` |
 | `PORT` | `3000` | | Avancé — port interne au conteneur. Ne pas confondre avec `APP_PORT` |
 | `HOST` | `0.0.0.0` | | Adresse d'écoute |
 | `DATA_DIR` | `/app/data` | | Dossier des données : base SQLite, images par défaut |
