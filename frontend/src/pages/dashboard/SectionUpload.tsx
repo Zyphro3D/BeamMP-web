@@ -103,7 +103,7 @@ export function SectionUpload({ instanceId, onRefresh }: { instanceId: string; o
   const pendingCount = queue.filter(q => q.status === 'pending').length
 
   return (
-    <div className="max-w-2xl space-y-4">
+    <div className="space-y-4">
       {/* Drop zone */}
       <div
         role="button"
@@ -126,14 +126,14 @@ export function SectionUpload({ instanceId, onRefresh }: { instanceId: string; o
 
       {/* Queue */}
       {queue.length > 0 && (
-        <div className="space-y-3">
+        <div className="grid-cartes [--min:380px] items-start">
           {queue.map((item, idx) => (
             <div key={idx} className="card p-4 space-y-3">
               {/* File header */}
               <div className="flex items-center gap-2">
                 <Package size={14} className={
-                  item.status === 'done' ? 'text-green-400' :
-                  item.status === 'error' ? 'text-red-400' :
+                  item.status === 'done' ? 'text-zinc-400' :
+                  item.status === 'error' ? 'text-accent' :
                   item.status === 'uploading' ? 'text-accent' : 'text-zinc-500'
                 } />
                 <span className="text-xs font-mono text-zinc-500 truncate flex-1">{item.file.name}</span>
@@ -144,13 +144,13 @@ export function SectionUpload({ instanceId, onRefresh }: { instanceId: string; o
                 <div className="grid grid-cols-2 gap-3">
                   {/* Nom */}
                   <div className="space-y-1">
-                    <label htmlFor={`upload-name-${idx}`} className="inline-block text-[10px] text-zinc-400 uppercase tracking-wider">{t('mod_display_name')} <span className="text-red-400">*</span></label>
+                    <label htmlFor={`upload-name-${idx}`} className="inline-block text-[10px] text-zinc-400 uppercase tracking-wider">{t('mod_display_name')} <span className="text-accent">*</span></label>
                     <input id={`upload-name-${idx}`} value={item.name} onChange={e => update(idx, { name: e.target.value })}
                       className="input text-xs w-full" placeholder={t('mod_name')} />
                   </div>
                   {/* Type */}
                   <div className="space-y-1">
-                    <label htmlFor={`upload-type-${idx}`} className="inline-block text-[10px] text-zinc-400 uppercase tracking-wider">{t('mod_type')} <span className="text-red-400">*</span></label>
+                    <label htmlFor={`upload-type-${idx}`} className="inline-block text-[10px] text-zinc-400 uppercase tracking-wider">{t('mod_type')} <span className="text-accent">*</span></label>
                     <select id={`upload-type-${idx}`} value={item.type} onChange={e => update(idx, { type: e.target.value as UploadItem['type'] })}
                       className="input text-xs w-full">
                       <option value="mod">{t('mod')}</option>
@@ -161,7 +161,7 @@ export function SectionUpload({ instanceId, onRefresh }: { instanceId: string; o
                   {/* Map ID (only for map type) */}
                   {item.type === 'map' && (
                     <div className="col-span-2 space-y-1">
-                      <label htmlFor={`upload-mapid-${idx}`} className="inline-block text-[10px] text-zinc-400 uppercase tracking-wider">{t('map_id_label')} <span className="text-red-400">*</span></label>
+                      <label htmlFor={`upload-mapid-${idx}`} className="inline-block text-[10px] text-zinc-400 uppercase tracking-wider">{t('map_id_label')} <span className="text-accent">*</span></label>
                       <input id={`upload-mapid-${idx}`} value={item.mapId} onChange={e => update(idx, { mapId: e.target.value })}
                         className="input text-xs w-full font-mono" placeholder="/levels/…/info.json" />
                     </div>
@@ -189,8 +189,8 @@ export function SectionUpload({ instanceId, onRefresh }: { instanceId: string; o
                           onChange={e => setImage(idx, e.target.files?.[0] ?? null)} />
                       </label>
                       {item.imageFile && (
-                        <button onClick={() => setImage(idx, null)} className="text-xs text-zinc-500 hover:text-zinc-300" title={t('cancel')} aria-label={t('cancel')}>
-                          <X size={12} />
+                        <button onClick={() => setImage(idx, null)} className="cible grid place-items-center rounded-lg text-xs text-zinc-500 hover:text-zinc-300" title={t('cancel')} aria-label={t('cancel')}>
+                          <X size={14} />
                         </button>
                       )}
                     </div>
@@ -205,7 +205,7 @@ export function SectionUpload({ instanceId, onRefresh }: { instanceId: string; o
               )}
 
               {item.status === 'error' && (
-                <p className="text-xs text-red-400">{item.error}</p>
+                <p className="text-xs text-accent">{item.error}</p>
               )}
 
               {/* Actions */}
@@ -225,9 +225,9 @@ export function SectionUpload({ instanceId, onRefresh }: { instanceId: string; o
                 )}
                 {item.status === 'done' && (
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-green-400 font-medium">{t('uploaded')}</span>
+                    <span className="text-xs text-zinc-500 dark:text-zinc-400 font-medium">{t('uploaded')}</span>
                     <button onClick={() => doDelete(idx)}
-                      className="flex items-center gap-1 text-xs text-red-400 hover:text-red-300 hover:bg-red-500/10 px-2 py-1 rounded-lg transition-colors">
+                      className="flex items-center gap-1 text-xs text-accent hover:text-accent hover:bg-accent/10 px-2 py-1 rounded-lg transition-colors">
                       <Trash2 size={12} />{t('delete')}
                     </button>
                   </div>

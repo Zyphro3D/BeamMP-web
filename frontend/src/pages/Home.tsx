@@ -9,6 +9,7 @@ import { LangToggle } from '../components/ui/LangToggle'
 import { useI18n } from '../context/I18nContext'
 import { desc } from '../lib/desc'
 import { ServerCatalog } from '../components/mods/ServerCatalog'
+import { PiedDePage } from '../components/layout/PiedDePage'
 
 export function Home() {
   const [instanceId, setInstanceId] = useState('default')
@@ -62,7 +63,7 @@ export function Home() {
     <div className="min-h-screen bg-surface text-zinc-800 dark:text-zinc-100">
       {/* Header */}
       <header className="border-b border-surface-border bg-surface-raised">
-        <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
+        <div className="shell py-4 flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-accent flex items-center justify-center shrink-0">
               <span className="text-white text-base font-bold">B</span>
@@ -72,8 +73,8 @@ export function Home() {
                 {status.serverName || 'BeamMP Server'}
               </p>
               <div className="flex items-center gap-1.5">
-                <span className={`w-1.5 h-1.5 rounded-full ${status.online ? 'bg-green-400' : 'bg-red-400'}`} />
-                <span className={`text-[10px] font-medium ${status.online ? 'text-green-500 dark:text-green-400' : 'text-red-500 dark:text-red-400'}`}>
+                <span className={`w-1.5 h-1.5 rounded-full ${status.online ? 'bg-zinc-400' : 'bg-accent'}`} />
+                <span className={`text-[10px] font-medium ${status.online ? 'text-zinc-500 dark:text-zinc-400' : 'text-accent'}`}>
                   {status.online ? t('online') : t('offline')}
                 </span>
                 {status.maxPlayers > 0 && (
@@ -88,7 +89,7 @@ export function Home() {
           <div className="flex items-center gap-2">
             {info?.discordUrl && (
               <a href={info.discordUrl} target="_blank" rel="noopener noreferrer"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#5865F2]/15 text-[#7289da]
+                className="cible flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#5865F2]/15 text-[#7289da]
                            hover:bg-[#5865F2]/25 text-xs font-medium transition-colors">
                 <MessageSquare size={13} />
                 Discord
@@ -96,7 +97,7 @@ export function Home() {
             )}
             {info?.kofiUrl && (
               <a href={info.kofiUrl} target="_blank" rel="noopener noreferrer"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FF5E5B]/10 text-[#FF5E5B]
+                className="cible flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FF5E5B]/10 text-[#FF5E5B]
                            hover:bg-[#FF5E5B]/20 text-xs font-medium transition-colors">
                 <Coffee size={13} />
                 Ko-fi
@@ -117,7 +118,7 @@ export function Home() {
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 py-8 space-y-8">
+      <main className="shell py-8 space-y-8">
 
         {/* Plusieurs serveurs : un onglet chacun */}
         {instances.length > 1 && (
@@ -129,7 +130,7 @@ export function Home() {
                 <button key={inst.id} type="button" onClick={() => setInstanceId(inst.id)} aria-pressed={selected}
                   className={`card px-3 py-2 flex items-center gap-2 text-sm transition-colors
                               ${selected ? 'ring-2 ring-accent' : 'hover:bg-zinc-100 dark:hover:bg-white/5'}`}>
-                  <span className={`w-2 h-2 rounded-full ${st?.online ? 'bg-green-400' : 'bg-red-400'}`} aria-hidden />
+                  <span className={`w-2 h-2 rounded-full ${st?.online ? 'bg-zinc-400' : 'bg-accent'}`} aria-hidden />
                   <span className="font-medium">{st?.serverName && st.serverName !== 'BeamMP Server' ? st.serverName : inst.name}</span>
                   <span className="sr-only">{st?.online ? t('online') : t('offline')}</span>
                   {st && st.maxPlayers > 0 && (
@@ -143,11 +144,11 @@ export function Home() {
 
         {/* Server description */}
         {info?.serverDescription && (
-          <p className="text-sm text-zinc-500 text-center">{info.serverDescription}</p>
+          <p className="text-sm text-zinc-500 text-center max-w-[70ch] mx-auto">{info.serverDescription}</p>
         )}
 
         {/* Stats row */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid-fluide [--min:200px]">
           <div className="card p-4">
             <div className="flex items-center gap-2 mb-1">
               <Users size={14} className="text-accent" />
@@ -246,14 +247,13 @@ export function Home() {
         {/* CTA */}
         {!auth && (
           <div className="card p-6 text-center space-y-3">
-            <p className="text-sm text-zinc-500">{t('already_played')}</p>
-            <div className="flex items-center justify-center gap-3">
-              <Link to="/login" className="btn-accent text-sm">{t('connexion')}</Link>
-              <Link to="/login?tab=request" className="btn-ghost text-sm">{t('request_account')}</Link>
-            </div>
+            {/* Plus de « demander un compte » : les comptes sont créés par le super-admin (3.6). */}
+            <p className="text-sm text-zinc-500">{t('admin_area')}</p>
+            <Link to="/login" className="btn-accent text-sm">{t('connexion')}</Link>
           </div>
         )}
       </main>
+      <PiedDePage />
     </div>
   )
 }
@@ -262,7 +262,7 @@ function ModGrid({ title, mods, lang }: { title: string; mods: Mod[]; lang: stri
   return (
     <div>
       <h2 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-3">{title}</h2>
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+      <div className="grid-cartes [--min:190px]">
         {mods.map((mod) => (
           <div key={mod.id} className="card overflow-hidden">
             {mod.image ? (

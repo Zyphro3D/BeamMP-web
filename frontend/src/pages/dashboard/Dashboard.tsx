@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Power } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, type Mod, type InstanceInfo, type CriticalAlert } from '../../lib/api'
-import { Sidebar, type AdminSection } from '../../components/layout/Sidebar'
+import type { AdminSection } from '../../lib/sections'
+import { TopBar, indexPalette } from '../../components/layout/TopBar'
+import { Palette } from '../../components/layout/Palette'
+import { PiedDePage } from '../../components/layout/PiedDePage'
+import { useServerStatus } from '../../hooks/useServerStatus'
 import { ErrorBanner } from '../../components/ui/ErrorBanner'
 import { getStoredUser } from '../../lib/auth'
 import { useI18n } from '../../context/I18nContext'
@@ -12,18 +15,31 @@ import { SectionPlayers } from './SectionPlayers'
 import { SectionUpload } from './SectionUpload'
 import { SectionLibrary } from './SectionLibrary'
 import { SectionConfig } from './SectionConfig'
+import { SectionOverview } from './SectionOverview'
+import { SectionLogs } from './SectionLogs'
+import { SectionConsole } from './SectionConsole'
+import { SectionBibliotheque } from './SectionBibliotheque'
+import { SectionAudit } from './SectionAudit'
+import { SectionSauvegarde } from './SectionSauvegarde'
 import { SectionPresets } from './SectionPresets'
 import { SectionConsistency } from './SectionConsistency'
 import { SectionScanImport } from './SectionScanImport'
 import { SectionAdmin } from './SectionAdmin'
 import { SectionEarth } from './SectionEarth'
 import { SectionServers } from './SectionServers'
+import { SectionInstall } from './SectionInstall'
 
 // One entry per AdminSection — a new section that forgets to appear here is
 // a type error, not a silent fallback to the wrong title (which is exactly
 // what happened to 'import' before this was a Record).
 const SECTION_TITLES: Record<AdminSection, string> = {
+  overview:    'nav_overview',
   dashboard:   'nav_dashboard',
+  logs:        'nav_logs',
+  console:     'nav_console',
+  library:     'nav_library',
+  audit:       'nav_audit',
+  backup:      'nav_backup',
   mods:        'section_mods',
   maps:        'section_maps',
   players:     'section_players',
@@ -35,6 +51,7 @@ const SECTION_TITLES: Record<AdminSection, string> = {
   admin:       'nav_admin',
   earth:       'earth_title',
   servers:     'servers_title',
+  install:     'nav_install',
 }
 
 export function Dashboard() {
@@ -50,13 +67,38 @@ export function Dashboard() {
   const [alerts, setAlerts] = useState<CriticalAlert[]>([])
   const [dismissedAlerts, setDismissedAlerts] = useState<Set<string>>(new Set())
   const [earth, setEarth] = useState(false)
+  const [palette, setPalette] = useState(false)
+  // Réglage visé par la palette Ctrl+K : l'écran s'ouvre et va droit au champ.
+  // Le jeton fait repartir l'effet même si on redemande deux fois le même réglage.
+  const [cibleReglage, setCibleReglage] = useState<{ cle: string; jeton: number } | null>(null)
+  const status = useServerStatus(instanceId)
+  const user = getStoredUser()
+  const entreesPalette = useMemo(
+    () => indexPalette(t, user?.role === 'superadmin', earth),
+    [t, user?.role, earth])
+
+  // Ctrl+K / Cmd+K : « Où régler… ? », comme dans le panneau AC EVO
+  useEffect(() => {
+    const au = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette(o => !o) }
+    }
+    window.addEventListener('keydown', au)
+    return () => window.removeEventListener('keydown', au)
+  }, [])
 
   // Liste des serveurs : au chargement, et après un ajout ou un retrait (section Serveurs)
+  const premiereListe = useRef(true)
   const loadInstances = useCallback(() => {
     api.instances().then(list => {
       setInstances(list)
       // Serveur affiché retiré : retour au premier
       setInstanceId(cur => (cur && list.some(i => i.id === cur)) ? cur : (list[0]?.id ?? ''))
+      // Avec plusieurs serveurs, l'écran d'arrivée est la vue d'ensemble (P4) : on veut
+      // voir d'abord lequel va mal. Avec un seul serveur, elle n'apprendrait rien.
+      if (premiereListe.current) {
+        premiereListe.current = false
+        if (list.length > 1) setSection('overview')
+      }
     }).catch(console.error)
   }, [])
   useEffect(() => { loadInstances() }, [loadInstances])
@@ -96,8 +138,6 @@ export function Dashboard() {
   const vehicles = mods.filter(m => m.type === 'vehicle')
   const modList  = mods.filter(m => m.type === 'mod')
 
-  const now = new Date()
-  const user = getStoredUser()
   const currentInstance = instances.find(i => i.id === instanceId)
   const canRestart = currentInstance?.canRestart ?? false
 
@@ -121,47 +161,29 @@ export function Dashboard() {
   )
 
   return (
-    <div className="flex h-screen overflow-hidden">
-      <Sidebar section={section} onSection={setSection} modCount={modList.length + vehicles.length} instanceId={instanceId} earth={earth} />
+    <div className="min-h-screen bg-surface">
+      <TopBar
+        section={section} onSection={s => { setCibleReglage(null); setSection(s) }}
+        instances={instances} instanceId={instanceId} onInstance={setInstanceId}
+        status={status} earth={earth} modCount={modList.length + vehicles.length}
+        canRestart={canRestart} restarting={restarting} needsRestart={needsRestart}
+        onRestart={handleRestart} onOuvrirPalette={() => setPalette(true)} />
 
-      <div className="flex-1 flex flex-col overflow-hidden">
-        {/* Top bar */}
-        <header className="h-10 shrink-0 flex items-center justify-between px-5 border-b border-surface-border bg-surface-raised">
-          <div className="flex items-center gap-3">
-            {/* Instance selector */}
-            {instances.length > 1 && (
-              <select value={instanceId} onChange={e => setInstanceId(e.target.value)}
-                className="input w-auto text-xs py-0.5 h-6">
-                {instances.map(inst => (
-                  <option key={inst.id} value={inst.id}>{inst.name}</option>
-                ))}
-              </select>
-            )}
-            <h1 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300 capitalize">
-              {t(SECTION_TITLES[section])}
-            </h1>
-          </div>
-          <div className="flex items-center gap-3">
-            <div title={!canRestart ? t('restart_not_configured') : undefined}>
-              <button onClick={handleRestart} disabled={restarting || !canRestart}
-                className={`flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg border transition-colors disabled:opacity-40 disabled:cursor-not-allowed
-                  ${!canRestart
-                    ? 'border-zinc-600 text-zinc-500'
-                    : needsRestart
-                      ? 'border-red-500 bg-red-500/20 text-red-400 animate-pulse hover:bg-red-500/30'
-                      : 'border-red-500/40 text-red-400 hover:bg-red-500/10'}`}>
-                <Power size={12} />
-                {restarting ? t('restarting') : needsRestart ? t('restart_required') : t('restart_server')}
-              </button>
-            </div>
-            <span className="text-xs text-zinc-600">
-              {now.toLocaleDateString(undefined, { day:'2-digit', month:'short', year:'numeric' })} · {now.toLocaleTimeString(undefined, { hour:'2-digit', minute:'2-digit' })}
-            </span>
-          </div>
-        </header>
+      {palette && (
+        <Palette entrees={entreesPalette} onFermer={() => setPalette(false)}
+          onAller={(s, cle) => {
+            setCibleReglage(cle ? { cle, jeton: Date.now() } : null)
+            setSection(s)
+            setPalette(false)
+          }} />
+      )}
 
+      <div className="pt-16 min-h-screen flex flex-col">
         {/* Content */}
-        <main className="flex-1 overflow-y-auto p-5">
+        {/* data-ecran-actif : repère stable de l'écran ouvert, pour les outils de mesure.
+            Le titre ne suffit pas — le menu dit « Mods », la page « Gestion des mods ». */}
+        <main className="flex-1 shell py-6" data-ecran-actif={section}>
+          <h1 className="text-2xl font-bold mb-4">{t(SECTION_TITLES[section])}</h1>
           {alerts.filter(a => !dismissedAlerts.has(a.type)).map(a => (
             <div className="mb-4" key={a.type}>
               <ErrorBanner
@@ -180,14 +202,22 @@ export function Dashboard() {
           {section === 'maps'      && <SectionMaps instanceId={instanceId} maps={maps} onRefresh={refresh} loading={loading} onNeedsRestart={() => setNeedsRestart(true)} />}
           {section === 'players'   && <SectionPlayers instanceId={instanceId} />}
           {section === 'upload'       && (user?.role === 'superadmin' || user?.role === 'admin') && <><SectionUpload instanceId={instanceId} onRefresh={refresh} /><SectionLibrary instanceId={instanceId} onRefresh={refresh} /></>}
-          {section === 'config'       && (user?.role === 'superadmin' || user?.role === 'admin') && <SectionConfig instanceId={instanceId} canRestart={canRestart} restarting={restarting} onRestart={handleRestart} />}
+          {section === 'overview'     && <SectionOverview onOuvrirServeur={(id, s) => { setInstanceId(id); setSection(s) }} />}
+          {section === 'backup'       && user?.role === 'superadmin' && <SectionSauvegarde />}
+          {section === 'audit'        && user?.role === 'superadmin' && <SectionAudit />}
+          {section === 'library'      && (user?.role === 'superadmin' || user?.role === 'admin') && <SectionBibliotheque instanceId={instanceId} onRefresh={refresh} />}
+          {section === 'logs'         && <SectionLogs instanceId={instanceId} nomServeur={currentInstance?.name ?? instanceId} />}
+          {section === 'console'      && <SectionConsole instanceId={instanceId} nomServeur={currentInstance?.name ?? instanceId} />}
+          {section === 'config'       && (user?.role === 'superadmin' || user?.role === 'admin') && <SectionConfig instanceId={instanceId} nomServeur={currentInstance?.name ?? instanceId} cibleReglage={cibleReglage} onAller={s => { setCibleReglage(null); setSection(s as AdminSection) }} canRestart={canRestart} restarting={restarting} onRestart={handleRestart} />}
           {section === 'presets'      && (user?.role === 'superadmin' || user?.role === 'admin') && <SectionPresets instanceId={instanceId} mods={modList} vehicles={vehicles} maps={maps} onApplied={refresh} onNeedsRestart={() => setNeedsRestart(true)} />}
           {section === 'consistency'  && (user?.role === 'superadmin' || user?.role === 'admin') && <SectionConsistency instanceId={instanceId} />}
           {section === 'import'       && (user?.role === 'superadmin' || user?.role === 'admin') && <SectionScanImport instanceId={instanceId} onRefresh={refresh} />}
           {section === 'admin'        && user?.role === 'superadmin' && <SectionAdmin />}
+          {section === 'install'      && user?.role === 'superadmin' && <SectionInstall />}
           {section === 'servers'      && (user?.role === 'superadmin' || user?.role === 'admin') && <SectionServers onChanged={loadInstances} />}
           {section === 'earth'        && earth && (user?.role === 'superadmin' || user?.role === 'admin') && <SectionEarth instanceId={instanceId} canRestart={canRestart} restarting={restarting} onRestart={handleRestart} />}
         </main>
+        <PiedDePage />
       </div>
     </div>
   )

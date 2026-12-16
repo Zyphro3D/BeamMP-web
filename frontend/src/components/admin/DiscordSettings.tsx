@@ -17,7 +17,7 @@ export function DiscordSettingsCard({ instanceId }: { instanceId: string }) {
 
   useEffect(() => { api.discordSettings(instanceId).then(setS).catch(e => setError(e.message)) }, [instanceId])
 
-  if (!s) return error ? <div className="card p-5"><p className="text-xs text-red-400">{error}</p></div> : null
+  if (!s) return error ? <div className="card p-5"><p className="text-xs text-accent">{error}</p></div> : null
 
   const setHook = (c: DiscordChannel, v: string) => setS({ ...s, webhooks: { ...s.webhooks, [c]: v } })
   const setText = (e: string, v: string) => setS({ ...s, templates: { ...s.templates, [e]: v } })
@@ -59,7 +59,7 @@ export function DiscordSettingsCard({ instanceId }: { instanceId: string }) {
                 <Send size={12} />{t('discord_test')}
               </button>
             </div>
-            {tests[c] && <p className={`text-xs ${tests[c]!.startsWith('✓') ? 'text-green-600 dark:text-green-500' : 'text-zinc-500'}`}>{tests[c]}</p>}
+            {tests[c] && <p className={`text-xs ${tests[c]!.startsWith('✓') ? 'text-zinc-600 dark:text-zinc-300' : 'text-zinc-500'}`}>{tests[c]}</p>}
           </div>
         ))}
       </div>
@@ -82,7 +82,7 @@ export function DiscordSettingsCard({ instanceId }: { instanceId: string }) {
         </div>
       </div>
 
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {error && <p className="text-xs text-accent">{error}</p>}
       <button type="button" onClick={save} disabled={saving} className="btn-accent w-full justify-center">
         {saving ? t('saving') : saved ? t('saved') : t('discord_save')}
       </button>

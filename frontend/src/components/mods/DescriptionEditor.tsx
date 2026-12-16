@@ -65,7 +65,7 @@ export function DescriptionEditor({ instanceId, mod, onClose, onSaved }: { insta
           />
           <button onClick={addLang} className="btn-ghost text-xs">{t('add_lang')}</button>
         </div>
-        {error && <p className="text-xs text-red-400">{error}</p>}
+        {error && <p className="text-xs text-accent">{error}</p>}
         <button onClick={save} disabled={saving} className="btn-accent w-full justify-center">
           {saving ? '…' : t('save')}
         </button>

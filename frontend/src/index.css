@@ -12,9 +12,16 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  --color-accent: #f97316;
-  --color-accent-hover: #ea6c00;
-  --color-accent-dim: #f9731620;
+  /* Charte Zyphro « Carbone » (~/dev/zyphro-brand/CHARTE.md §2) : gris, rouge, or.
+     Aucune exception pour ce panneau (décision de Florian, 14/12/2026) : ni vert, ni ambre,
+     ni bleu, même pour dire qu'un serveur va bien. Les valeurs sont posées par thème dans
+     @layer base ; ici on ne fait que les exposer à Tailwind. */
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-dim: var(--accent-dim);
+  --color-accent-btn: var(--accent-btn);
+  --color-gold: var(--gold);
+  --color-gold-dim: var(--gold-dim);
 
   --color-surface: var(--surface);
   --color-surface-raised: var(--surface-raised);
@@ -60,15 +67,32 @@
   @apply bg-surface-card border border-surface-border rounded-xl;
 }
 
+@utility cible {
+  /* Taille minimale d'une cible cliquable : 36 px à la souris, 44 px au doigt (charte §5). */
+  min-height: 2.25rem;
+  min-width: 2.25rem;
+  @media (pointer: coarse) { min-height: 2.75rem; min-width: 2.75rem; }
+}
+
+@utility cible-dense {
+  /* Palette de couleurs du chat et boutons de mise en forme : une grille serrée, qu'on ne peut pas
+     étaler à 36 px sans la rendre illisible. 28 px à la souris, 44 px au doigt. Les éléments qui
+     la portent sont marqués `data-cible-dense` et exclus du contrôle des cibles. */
+  min-height: 1.75rem;
+  min-width: 1.75rem;
+  @media (pointer: coarse) { min-height: 2.75rem; min-width: 2.75rem; }
+}
+
 @utility btn {
   /* Buttons */
+  @apply cible;
   @apply inline-flex items-center gap-2 px-3.5 py-2 rounded-lg font-medium text-sm transition-all
            focus:outline-hidden focus-visible:ring-2 focus-visible:ring-accent
            disabled:opacity-40 disabled:cursor-not-allowed;
 }
 
 @utility btn-accent {
-  @apply btn bg-accent text-white hover:bg-accent-hover active:scale-95;
+  @apply btn bg-accent-btn text-white hover:bg-accent-hover active:scale-95;
 }
 
 @utility btn-ghost {
@@ -80,8 +104,7 @@
 
 @utility btn-danger {
   @apply btn
-           bg-red-500/10 text-red-600 hover:bg-red-500/20
-           dark:text-red-400
+           bg-accent-dim text-accent hover:bg-accent/20
            active:scale-95;
 }
 
@@ -98,23 +121,17 @@
   @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium;
 }
 
-@utility badge-green {
-  @apply badge bg-green-500/15 text-green-700 dark:text-green-400;
+/* Trois rôles, pas plus : ce qui demande un geste (rouge), ce qu'on met en avant (or),
+   et tout le reste (gris). Un état n'est jamais dit par la couleur seule : le mot est écrit. */
+@utility badge-alerte {
+  @apply badge bg-accent-dim text-accent;
 }
 
-@utility badge-red {
-  @apply badge bg-red-500/15 text-red-700 dark:text-red-400;
+@utility badge-or {
+  @apply badge bg-gold-dim text-gold;
 }
 
-@utility badge-orange {
-  @apply badge bg-accent/15 text-orange-700 dark:text-accent;
-}
-
-@utility badge-blue {
-  @apply badge bg-blue-500/15 text-blue-700 dark:text-blue-400;
-}
-
-@utility badge-zinc {
+@utility badge-neutre {
   @apply badge bg-zinc-500/15 text-zinc-600 dark:text-zinc-400;
 }
 
@@ -130,7 +147,12 @@
 }
 
 @utility toggle {
-  /* Toggle switch */
+  /* Interrupteur : le dessin reste fin, mais la zone cliquable est étendue à 36 px (44 au doigt)
+     par un calque invisible — sinon la cible est trop petite (charte §5). */
+  &::after {
+    content: ""; position: absolute; inset: -8px;
+    @media (pointer: coarse) { inset: -12px; }
+  }
   @apply relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full
            border-2 border-transparent transition-colors duration-200
            focus:outline-hidden focus-visible:ring-2 focus-visible:ring-accent;
@@ -141,10 +163,43 @@
            transition-transform duration-200;
 }
 
+@utility case-a-cocher {
+  /* Case à cocher : le carré reste petit, mais la zone cliquable est étendue à 36 px
+     (44 au doigt) par un calque invisible, comme pour l'interrupteur (charte §5). */
+  &::after {
+    content: ""; position: absolute; inset: -11px;
+    @media (pointer: coarse) { inset: -15px; }
+  }
+  @apply relative h-3.5 w-3.5 shrink-0 cursor-pointer accent-[var(--accent)]
+           focus-visible:ring-2 focus-visible:ring-accent;
+}
+
 @utility section-label {
   /* Section label */
   @apply px-3 text-[10px] font-semibold uppercase tracking-widest
            text-zinc-400 dark:text-zinc-600 mb-1;
+}
+
+@utility grid-fluide {
+  /* Tuiles et volets : ils gagnent des colonnes quand l'écran s'élargit et s'étirent pour remplir
+     la rangée (règle « pleine largeur jusqu'au 32\" », #5464). `auto-fit` : aucune piste vide à
+     droite, donc aucun trou. Largeur mini : `[--min:200px]`. */
+  display: grid;
+  gap: calc(var(--spacing) * 3);
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--min, 220px), 100%), 1fr));
+}
+
+@utility grid-cartes {
+  /* Catalogues (mods, cartes, fichiers) : les cartes gardent leur taille, la grille en met
+     autant que l'écran permet. `auto-fill` : la dernière rangée n'étire pas ses cartes. */
+  display: grid;
+  gap: calc(var(--spacing) * 3);
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--min, 220px), 100%), 1fr));
+}
+
+@utility shell {
+  /* Enveloppe des pages publiques : toute la largeur, des marges qui respirent sur grand écran. */
+  @apply w-full px-4 sm:px-6 2xl:px-10;
 }
 
 @utility stat-card {
@@ -154,20 +209,33 @@
 
 @layer base {
   /* ── Light mode (default) ── */
+  /* Clair « tamisé » de la charte : aucune surface en blanc pur, pour ne pas éblouir. */
   :root {
-    --surface:        #fafafa;
-    --surface-raised: #f4f4f5;
-    --surface-card:   #ffffff;
-    --surface-border: #e4e4e7;
+    --surface:        #d3d4d7;
+    --surface-raised: #e9eaec;
+    --surface-card:   #e0e1e4;
+    --surface-border: rgb(0 0 0 / .15);
+    --accent:         #a81f29;
+    --accent-btn:     #b3232d;
+    --accent-hover:   #96222a;
+    --accent-dim:     rgb(168 31 41 / .12);
+    --gold:           #6b4e14;
+    --gold-dim:       rgb(107 78 20 / .14);
     color-scheme: light;
   }
 
-  /* ── Dark mode ── */
+  /* ── Thème foncé (noir carbone) ── */
   .dark {
-    --surface:        #09090b;
-    --surface-raised: #111113;
-    --surface-card:   #18181b;
-    --surface-border: #27272a;
+    --surface:        #0b0b0c;
+    --surface-raised: #1c1c1f;
+    --surface-card:   #141416;
+    --surface-border: rgb(255 255 255 / .1);
+    --accent:         #e8434d;
+    --accent-btn:     #d92b36;
+    --accent-hover:   #b3232d;
+    --accent-dim:     rgb(232 67 77 / .14);
+    --gold:           #d4b06a;
+    --gold-dim:       rgb(212 176 106 / .14);
     color-scheme: dark;
   }
 
@@ -182,4 +250,15 @@
   ::-webkit-scrollbar-thumb {
     @apply bg-zinc-300 dark:bg-zinc-700 rounded-full;
   }
+}
+
+/* Réglage visé par la palette Ctrl+K : un halo bref, le temps que l'œil le trouve.
+   Posé et retiré par SectionConfig ; l'animation est coupée si l'on demande moins de mouvement. */
+.reglage-vise {
+  box-shadow: 0 0 0 2px var(--accent);
+  background: var(--accent-dim);
+  transition: box-shadow .25s ease, background .25s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reglage-vise { transition: none; }
 }

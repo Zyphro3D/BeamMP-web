@@ -57,17 +57,17 @@ export function EarthHelperCard({ instanceId, helper, modVersion, onChanged }: P
             </p>
           )}
           {st?.lastExit && (
-            <p className="text-xs text-amber-700 dark:text-amber-400">
+            <p className="text-xs text-accent">
               {st.lastExit.oom ? t('earth_helper_oom') : `${t('earth_helper_exited')} ${st.lastExit.code}`}
               {' · '}{new Date(st.lastExit.t * 1000).toLocaleString()}
             </p>
           )}
           {st?.version && modVersion && st.version !== modVersion && (
-            <p className="text-xs text-amber-700 dark:text-amber-400">
+            <p className="text-xs text-accent">
               {t('earth_helper_version_mismatch')} (v{st.version} ≠ v{modVersion})
             </p>
           )}
-          {st?.error && <p className="text-xs text-red-600 dark:text-red-400">{st.error}</p>}
+          {st?.error && <p className="text-xs text-accent">{st.error}</p>}
           {st && st.log.length > 0 && (
             <details>
               <summary className="text-xs text-zinc-400 cursor-pointer">{t('earth_helper_log')}</summary>
@@ -76,7 +76,7 @@ export function EarthHelperCard({ instanceId, helper, modVersion, onChanged }: P
           )}
         </>
       )}
-      {error && <p className="text-xs text-red-600 dark:text-red-400" role="status">{error}</p>}
+      {error && <p className="text-xs text-accent" role="status">{error}</p>}
     </div>
   )
 }

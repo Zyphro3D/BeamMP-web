@@ -15,3 +15,4 @@ scripts/.migrate-v1-to-v2.state.json
 server/data/
 data/
 build/.cache/
+frontend/tsconfig.tsbuildinfo

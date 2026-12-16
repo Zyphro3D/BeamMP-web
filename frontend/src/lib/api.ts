@@ -36,6 +36,32 @@ async function request<T>(
 // Helper: build the instance-scoped API prefix
 const i = (instanceId: string) => `/api/i/${instanceId}`
 
+const auditQuery = (f: { q?: string; action?: string }) =>
+  new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]).toString()
+
+// --- Console en jeu (lot 5) -------------------------------------------------
+// Un blocage dit QUELLE clé d'identifiant et QUELLE valeur : les clés (beammp, discord…)
+// viennent du service d'authentification de BeamMP et ne sont pas garanties, donc l'écran
+// propose celles que le greffon a vraiment vues, plus `nom` (le pseudo, faible).
+export type Blocage = {
+  id: number; cle: string; valeur: string; nom: string; raison: string
+  jusqu_a: string | null; cree_le: string; cree_par: string | null
+}
+export type JoueurEnJeu = {
+  id: number; nom: string; identifiants: Record<string, string>
+  invite: boolean; vehicules: number
+}
+export type MessageChat = { n: number; id: number | null; nom: string; texte: string; horodatage: number | null }
+export type EtatGreffon = {
+  horodatage: number | null; frais: boolean; version: string; version_serveur: string
+  marche_depuis_s: number | null; dernier_seq: number; nombre: number | null
+  blocages_charges: number | null; blocages_erreur: string | null
+}
+export type ConsoleVue = {
+  installe: boolean; version_installee: string; version_livree: string
+  etat: EtatGreffon | null; joueurs: JoueurEnJeu[]; cles_identifiants: string[]; blocages: Blocage[]
+}
+
 export const api = {
   // Global
   instances: () => request<InstanceInfo[]>('/api/instances'),
@@ -69,11 +95,6 @@ export const api = {
     if (!res.ok) throw new Error(res.statusText)
     return ((await res.json()) as { user: User }).user
   },
-  requestAccount: (beammp_username: string) =>
-    request<{ message: string }>('/api/auth/request-account', {
-      method: 'POST',
-      body: JSON.stringify({ beammp_username }),
-    }),
   changePassword: (currentPassword: string, newPassword: string) =>
     request<{ ok: boolean }>('/api/auth/password', {
       method: 'PATCH',
@@ -88,6 +109,11 @@ export const api = {
   library: () => request<{ enabled: boolean; items: LibraryItem[] }>('/api/library'),
   addFromLibrary: (instanceId: string, filename: string) =>
     request<Mod>(`${i(instanceId)}/mods/from-library`, { method: 'POST', body: JSON.stringify({ filename }) }),
+  libraryArchived: () => request<{ items: { filename: string; size: number }[] }>('/api/library/archived'),
+  libraryArchive: (filename: string) =>
+    request<{ archived: boolean }>(`/api/library/${encodeURIComponent(filename)}/archive`, { method: 'POST' }),
+  libraryRestore: (filename: string) =>
+    request<{ restored: boolean }>(`/api/library/${encodeURIComponent(filename)}/restore`, { method: 'POST' }),
   deleteFromLibrary: (filename: string) =>
     request<{ deleted: boolean }>(`/api/library/${encodeURIComponent(filename)}`, { method: 'DELETE' }),
   toggleMod: (instanceId: string, id: number) =>
@@ -143,6 +169,25 @@ export const api = {
   // Per-instance — Logs
   logs: (instanceId: string, lines = 100) =>
     request<{ lines: string[] }>(`${i(instanceId)}/logs?lines=${lines}`),
+  // Per-instance — console en jeu (greffon Lua ZyphroConsole : chat, expulsion, blocage)
+  console: (instanceId: string) => request<ConsoleVue>(`${i(instanceId)}/console`),
+  consoleChat: (instanceId: string, depuis: number) =>
+    request<{ dernier: number; messages: MessageChat[] }>(`${i(instanceId)}/console/chat?depuis=${depuis}`),
+  poserGreffon: (instanceId: string) =>
+    request<{ installe: boolean; version_installee: string; redemarrage_requis: boolean }>(
+      `${i(instanceId)}/console/install`, { method: 'POST' }),
+  direEnJeu: (instanceId: string, texte: string, id?: number) =>
+    request<{ seq: number }>(`${i(instanceId)}/console/dire`,
+      { method: 'POST', body: JSON.stringify({ texte, id }) }),
+  expulser: (instanceId: string, id: number, raison: string) =>
+    request<{ seq: number }>(`${i(instanceId)}/console/expulser`,
+      { method: 'POST', body: JSON.stringify({ id, raison }) }),
+  bloquer: (instanceId: string, b: { cle: string; valeur: string; nom?: string; raison?: string; jusqu_a?: string; id?: number }) =>
+    request<{ blocages: Blocage[]; expulse_maintenant: boolean }>(`${i(instanceId)}/console/blocages`,
+      { method: 'POST', body: JSON.stringify(b) }),
+  debloquer: (instanceId: string, blocageId: number) =>
+    request<{ blocages: Blocage[] }>(`${i(instanceId)}/console/blocages/${blocageId}`, { method: 'DELETE' }),
+
   // Per-instance — BeamNG.Earth (plugin serveur : réglages settings.json, état state.json)
   earth: (instanceId: string) => request<EarthOverview>(`${i(instanceId)}/earth`),
   saveEarthSettings: (instanceId: string, settings: Partial<EarthSettings>) =>
@@ -175,6 +220,35 @@ export const api = {
 
   alerts: (instanceId: string) =>
     request<CriticalAlert[]>(`${i(instanceId)}/alerts`),
+
+  // Vue d'ensemble : tous les serveurs en un appel, les ennuis en premier.
+  overview: () => request<Overview>('/api/overview'),
+
+  // Journaux (P5) : le journal du panneau, et le lien de téléchargement du journal de jeu.
+  // Journal d'audit (P8), super-admin seulement
+  audit: (f: { q?: string; action?: string } = {}) =>
+    request<{ lines: AuditLine[]; retentionDays: number }>(`/api/admin/audit?${auditQuery(f)}`),
+  auditExportUrl: (f: { q?: string; action?: string } = {}) => `/api/admin/audit/export?${auditQuery(f)}`,
+
+  // Sauvegarde et restauration (P9), super-admin seulement
+  backups: () => request<{ items: Backup[]; kept: number }>('/api/admin/backups'),
+  createBackup: () => request<Backup>('/api/admin/backups', { method: 'POST' }),
+  verifyBackup: (name: string) =>
+    request<BackupCheck>(`/api/admin/backups/${encodeURIComponent(name)}/verify`, { method: 'POST' }),
+  restoreBackup: (name: string) =>
+    request<{ restored: string; safety: string }>(`/api/admin/backups/${encodeURIComponent(name)}/restore`, { method: 'POST' }),
+  backupDownloadUrl: (name: string) => `/api/admin/backups/${encodeURIComponent(name)}/download`,
+
+  panelLogs: (lines = 500) => request<{ lines: PanelLogLine[] }>(`/api/admin/panel-logs?lines=${lines}`),
+  logsDownloadUrl: (instanceId: string) => `${i(instanceId)}/logs/download`,
+
+  // Fiche joueur (P6)
+  playerCard: (instanceId: string, username: string) =>
+    request<PlayerCard>(`/api/admin/i/${encodeURIComponent(instanceId)}/players/${encodeURIComponent(username)}`),
+  savePlayerCard: (instanceId: string, username: string, note: string, watched: boolean) =>
+    request<{ note: string; watched: boolean }>(
+      `/api/admin/i/${encodeURIComponent(instanceId)}/players/${encodeURIComponent(username)}`,
+      { method: 'PATCH', body: JSON.stringify({ note, watched }) }),
 
   // Per-instance — Activity
   activity: (instanceId: string) => request<ActivityEvent[]>(`${i(instanceId)}/activity`),
@@ -232,12 +306,6 @@ export const api = {
     request<AnalyzeExistingReport>(`/api/admin/i/${instanceId}/mods/analyze-existing`, { method: 'POST' }),
 
   // Admin (global)
-  requests: () => request<AccountRequest[]>('/api/admin/requests'),
-  reviewRequest: (id: number, action: 'approve' | 'reject', password?: string) =>
-    request<{ approved: string } | { rejected: string }>(`/api/admin/requests/${id}`, {
-      method: 'POST',
-      body: JSON.stringify({ action, password }),
-    }),
   resetUserPassword: (id: number, password: string) =>
     request<User>(`/api/admin/users/${id}/password`, {
       method: 'PATCH',
@@ -245,6 +313,12 @@ export const api = {
     }),
   adminPlayers: (instanceId: string) => request<KnownPlayer[]>(`/api/admin/players?instanceId=${encodeURIComponent(instanceId)}`),
   adminUsers:   () => request<User[]>('/api/admin/users'),
+  installVars:  () => request<{ variables: InstallVar[] }>('/api/admin/install'),
+  setInstallVar: (cle: string, valeur: string | null) =>
+    request<{ variables: InstallVar[]; redemarrage: boolean }>('/api/admin/install', {
+      method: 'PATCH',
+      body: JSON.stringify({ cle, valeur }),
+    }),
   createUser: (username: string, password: string, role: string) =>
     request<User>('/api/admin/users', { method: 'POST', body: JSON.stringify({ username, password, role }) }),
   updateUserRole: (id: number, role: string) =>
@@ -378,11 +452,97 @@ export interface ServerList {
   servers: ManagedServer[]
 }
 
+export interface InstallVar {
+  cle: string
+  groupe: string
+  aide: string
+  secret: boolean
+  defini: boolean
+  valeur: string
+  /* Les cinq réglages que le panneau range dans sa base : seuls ceux-là ont un champ.
+     Les autres restent en lecture (lus avant l'ouverture de la base, ou au lancement). */
+  modifiable?: boolean
+  genre?: 'texte' | 'booleen'
+  source?: 'base' | 'environnement'
+  redemarrage?: boolean
+}
+
 export interface ServerInfo {
   discordUrl: string
   kofiUrl: string
   serverDescription: string
   version?: string
+}
+
+/* Vue d'ensemble de tous les serveurs (P4) : agrégat de ce que le panneau sait déjà. */
+export interface OverviewServer {
+  id:          string
+  name:        string
+  canRestart:  boolean
+  online:      boolean
+  playerCount: number
+  maxPlayers:  number
+  players:     string[]
+  mapName:     string
+  uptimeMs:    number
+  activeMods:  number
+  alerts:      CriticalAlert[]
+}
+
+export interface Overview {
+  servers: OverviewServer[]
+  totals:  { servers: number; online: number; players: number; alerts: number }
+}
+
+/* Une ligne du journal du panneau (P5) : gardée en mémoire, jamais écrite sur le disque. */
+export interface PanelLogLine {
+  time:    string
+  level:   string
+  logger:  string
+  message: string
+}
+
+/* Fiche d'un joueur (P6) : totaux déjà tenus en base, historique des passages, note des admins. */
+export interface PlayerSession {
+  joined_at: string
+  left_at:   string | null
+  seconds:   number | null
+}
+
+export interface PlayerCard {
+  player:        KnownPlayer
+  sessions:      PlayerSession[]
+  online:        boolean
+  note:          string
+  watched:       boolean
+  noteUpdatedAt: string | null
+  noteUpdatedBy: string | null
+}
+
+/* Une ligne du journal d'audit (P8). `details` est du JSON déjà nettoyé de tout secret. */
+export interface AuditLine {
+  id:          number
+  at:          string
+  username:    string
+  action:      string
+  target:      string
+  instance_id: string
+  ip:          string
+  details:     string
+}
+
+/* Une archive du panneau (P9) et ce que sa vérification a trouvé. */
+export interface Backup {
+  name: string
+  size: number
+  at:   string
+}
+
+export interface BackupCheck {
+  ok:      boolean
+  raison?: string
+  images?: number
+  tables?: Record<string, number>
 }
 
 export interface CriticalAlert {
@@ -585,7 +745,7 @@ export interface PresetApplyResult {
 export interface User {
   id: number
   username: string
-  role: 'superadmin' | 'admin' | 'moderator'
+  role: 'superadmin' | 'admin'
   created_at?: string
 }
 
@@ -597,18 +757,6 @@ export interface KnownPlayer {
   first_seen: string
   last_seen: string | null
   total_seconds: number
-}
-
-export interface AccountRequest {
-  id: number
-  beammp_username: string
-  requested_at: string
-  status: 'pending' | 'approved' | 'rejected'
-  reviewed_by: number | null
-  reviewed_at: string | null
-  connection_count: number | null
-  first_seen: string | null
-  last_seen: string | null
 }
 
 export interface ConsistencyIssue {

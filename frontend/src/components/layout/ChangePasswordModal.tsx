@@ -27,7 +27,7 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
     <Modal title={t('change_password')} onClose={onClose}>
       <div className="space-y-3">
         {done ? (
-          <p className="text-sm text-green-500">{t('password_changed')}</p>
+          <p className="text-sm text-zinc-600 dark:text-zinc-300">{t('password_changed')}</p>
         ) : (
           <>
             <div className="space-y-1">
@@ -41,7 +41,7 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
                 onChange={e => setNewPassword(e.target.value)} placeholder={t('initial_password_min')}
                 className="input" autoComplete="new-password" />
             </div>
-            {error && <p className="text-xs text-red-400">{error}</p>}
+            {error && <p className="text-xs text-accent">{error}</p>}
             <button onClick={submit} disabled={saving || !currentPassword || newPassword.length < 8}
               className="btn-accent w-full justify-center">
               {saving ? '…' : t('save')}

@@ -30,23 +30,23 @@ export function ModMetaBadges({ metadata, variant = 'card' }: {
 
     return (
       <div className="flex flex-wrap gap-1">
-        {v.brand && <span className="badge-zinc text-[10px]">{v.brand}</span>}
-        {v.bodyStyle && <span className="badge-zinc text-[10px]">{v.bodyStyle}</span>}
+        {v.brand && <span className="badge-neutre text-[10px]">{v.brand}</span>}
+        {v.bodyStyle && <span className="badge-neutre text-[10px]">{v.bodyStyle}</span>}
         {v.drivetrains.length > 0 && (
-          <span className="badge-blue text-[10px]">{v.drivetrains.join('/')}</span>
+          <span className="badge-neutre text-[10px]">{v.drivetrains.join('/')}</span>
         )}
         {powerRange && (
-          <span className="badge-orange text-[10px]" title={t('meta_power_tooltip').replace('{range}', powerRange)}>
+          <span className="badge-or text-[10px]" title={t('meta_power_tooltip').replace('{range}', powerRange)}>
             ⚡ {powerRange}
           </span>
         )}
         {offRoadRange && (
-          <span className="badge-zinc text-[10px]" title={t('meta_offroad_tooltip').replace('{range}', offRoadRange)}>
+          <span className="badge-neutre text-[10px]" title={t('meta_offroad_tooltip').replace('{range}', offRoadRange)}>
             🪨 {offRoadRange}
           </span>
         )}
         {v.configCount > 1 && (
-          <span className="badge-zinc text-[10px]">{t('meta_configs_count').replace('{n}', String(v.configCount))}</span>
+          <span className="badge-neutre text-[10px]">{t('meta_configs_count').replace('{n}', String(v.configCount))}</span>
         )}
       </div>
     )
@@ -62,7 +62,7 @@ export function ModMetaBadges({ metadata, variant = 'card' }: {
 
     return (
       <div className="flex flex-wrap gap-1">
-        {size && <span className="badge-zinc text-[10px]">{size}</span>}
+        {size && <span className="badge-neutre text-[10px]">{size}</span>}
         {m.tagLine && (
           <span className="text-[10px] text-zinc-500 line-clamp-1" title={m.tagLine}>{m.tagLine}</span>
         )}
@@ -72,7 +72,7 @@ export function ModMetaBadges({ metadata, variant = 'card' }: {
 
   if (metadata.kind === 'other' && metadata.other && metadata.other.subtype !== 'unknown') {
     const label = t(`meta_subtype_${metadata.other.subtype}`)
-    return <span className="badge-zinc text-[10px]">{label}</span>
+    return <span className="badge-neutre text-[10px]">{label}</span>
   }
 
   return null

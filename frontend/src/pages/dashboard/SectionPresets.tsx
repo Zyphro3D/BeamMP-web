@@ -88,12 +88,12 @@ export function SectionPresets({ instanceId, mods, vehicles, maps, onApplied, on
                   </p>
                 </div>
                 <button onClick={() => setEditing(p)}
-                  className="p-1.5 text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/5 rounded-lg transition-colors"
+                  className="cible grid place-items-center p-1.5 text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/5 rounded-lg transition-colors"
                   title={t('edit')} aria-label={t('edit')}>
                   <Pencil size={13} />
                 </button>
                 <button onClick={() => remove(p.id)}
-                  className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                  className="cible grid place-items-center p-1.5 text-zinc-500 hover:text-accent hover:bg-accent/10 rounded-lg transition-colors"
                   title={t('delete')} aria-label={t('delete')}>
                   <Trash2 size={13} />
                 </button>
@@ -214,7 +214,7 @@ function PresetEditor({ instanceId, preset, items, maps, onClose, onSaved }: {
           ))}
         </div>
 
-        {error && <p className="text-xs text-red-400">{error}</p>}
+        {error && <p className="text-xs text-accent">{error}</p>}
         <div className="flex gap-2">
           <button onClick={onClose} className="btn-ghost flex-1 justify-center">
             <X size={13} />{t('cancel')}

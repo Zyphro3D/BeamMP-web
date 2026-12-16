@@ -94,7 +94,7 @@ export function SectionMaps({ instanceId, maps, onRefresh, loading, onNeedsResta
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t('search')} className="input pl-8 text-xs" />
         </div>
         <select value={sort} onChange={e => setSort(e.target.value as SortKey)}
-          className="input w-auto text-xs py-1">
+          className="input cible w-auto text-xs py-1">
           {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
 
@@ -128,14 +128,14 @@ export function SectionMaps({ instanceId, maps, onRefresh, loading, onNeedsResta
             )}
             <div className="flex-1 min-w-0 flex flex-col justify-center gap-1">
               <p className="font-semibold text-sm">{activeMap.name}</p>
-              {activeMap.map_id && <span className="badge-zinc font-mono text-[10px] w-fit">{activeMap.map_id}</span>}
+              {activeMap.map_id && <span className="badge-neutre font-mono text-[10px] w-fit">{activeMap.map_id}</span>}
             </div>
           </div>
         </div>
       )}
 
       {loading ? <p className="text-sm text-zinc-600">{t('loading')}</p> : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid-cartes [--min:260px] gap-4">
           {filtered.map(map => (
             <MapCard key={map.id} instanceId={instanceId} map={map} activating={activating} onActivate={activate} onDelete={deleteMap} onToggleOfficial={toggleOfficial} onRefresh={onRefresh} />
           ))}
@@ -160,7 +160,7 @@ export function SectionMaps({ instanceId, maps, onRefresh, loading, onNeedsResta
       {showUpload && (
         <Modal title={t('add_map')} onClose={() => setShowUpload(false)}>
           <form onSubmit={handleUpload} className="space-y-3">
-            {upError && <p className="text-xs text-red-400">{upError}</p>}
+            {upError && <p className="text-xs text-accent">{upError}</p>}
             <div className="space-y-1"><label htmlFor="map-name" className="inline-block text-xs text-zinc-400">{t('mod_display_name')}</label><input id="map-name" name="name" required className="input" /></div>
             <div className="space-y-1"><label htmlFor="map-id" className="inline-block text-xs text-zinc-400">{t('map_id_label')}</label><input id="map-id" name="map_id" aria-describedby="map-id-hint" className="input font-mono text-xs" placeholder="/levels/mapname/info.json" /><p id="map-id-hint" className="text-[11px] text-zinc-500">{t('map_id_auto_hint')}</p></div>
             <div className="space-y-1"><label htmlFor="map-description" className="inline-block text-xs text-zinc-400">{t('description')}</label><input id="map-description" name="description" className="input" /></div>

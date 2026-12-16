@@ -84,7 +84,7 @@ export function SectionEarth({ instanceId, canRestart, restarting, onRestart }: 
           <Globe2 size={13} /> {t('earth_plugin')}
         </p>
         <div className="flex items-center gap-2 text-sm">
-          <span className={`w-2 h-2 rounded-full ${running ? 'bg-green-400' : 'bg-red-400'}`} />
+          <span className={`w-2 h-2 rounded-full ${running ? 'bg-zinc-400' : 'bg-accent'}`} />
           <span>{running ? t('earth_running') : t('earth_stopped')}</span>
           {running && state?.uptime != null && (
             <span className="text-xs text-zinc-500">· {t('uptime')} {formatUptimeMs(state.uptime * 1000)}</span>
@@ -93,10 +93,10 @@ export function SectionEarth({ instanceId, canRestart, restarting, onRestart }: 
         {running && (
           <p className="text-xs text-zinc-500">{t('earth_players_on_map')} : {state!.players.length}</p>
         )}
-        {!data.supportsSettings && <p className="text-xs text-amber-700 dark:text-amber-400">{t('earth_old_plugin')}</p>}
-        {data.fileError && <p className="text-xs text-red-400">{data.fileError}</p>}
+        {!data.supportsSettings && <p className="text-xs text-accent">{t('earth_old_plugin')}</p>}
+        {data.fileError && <p className="text-xs text-accent">{data.fileError}</p>}
         {state?.fresh && state.warnings.length > 0 && (
-          <ul className="text-xs text-amber-700 dark:text-amber-400 list-disc pl-4 space-y-0.5">
+          <ul className="text-xs text-accent list-disc pl-4 space-y-0.5">
             {state.warnings.map((w, i) => <li key={i}>{w}</li>)}
           </ul>
         )}
@@ -114,7 +114,7 @@ export function SectionEarth({ instanceId, canRestart, restarting, onRestart }: 
       {/* Réglages */}
       <div className="card p-5">
         <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-4">⚙ {t('earth_settings')}</p>
-        {error && <p className="text-xs text-red-400 mb-3">{error}</p>}
+        {error && <p className="text-xs text-accent mb-3">{error}</p>}
         <form className="space-y-4" onSubmit={e => { e.preventDefault(); if (timeOk) save(diff(form, defaults)) }}>
           <div className="space-y-1.5">
             <label className="inline-block text-xs text-zinc-400">{t('earth_listed')}</label>
@@ -134,7 +134,7 @@ export function SectionEarth({ instanceId, canRestart, restarting, onRestart }: 
                 <option value="fixed">{t('earth_time_fixed')}</option>
               </select>
               {fixedTime && (
-                <input aria-label={t('earth_time_fixed')} className={`input w-24 ${timeOk ? '' : 'border-red-400'}`}
+                <input aria-label={t('earth_time_fixed')} className={`input w-24 ${timeOk ? '' : 'border-accent'}`}
                   value={form.time} placeholder="HH:MM" onChange={e => set('time', e.target.value)} />
               )}
             </div>

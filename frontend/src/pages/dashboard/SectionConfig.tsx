@@ -2,30 +2,35 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Copy, RotateCcw, ArrowUpCircle } from 'lucide-react'
 import { api, type UpdateChannel, type UpdateCheck } from '../../lib/api'
 import { useI18n } from '../../context/I18nContext'
+import { useToast } from '../../context/ToastContext'
 import { Toggle } from '../../components/ui/Toggle'
+import { CarteReglages, ChampReglage } from '../../components/ui/Reglages'
+import { reglagesDe, reglageVisible, type Reglage } from '../../lib/reglages'
 import { BeamMPTextEditor } from '../../components/ui/BeamMPTextEditor'
 import { LocalServerControls, PanelUpdateCard } from '../../components/admin/AppControls'
 import { DiscordSettingsCard } from '../../components/admin/DiscordSettings'
 import { getStoredUser } from '../../lib/auth'
+import { couleurLigne, typeDeLigne } from '../../lib/journal'
 
-const CONFIG_KEY_DEFS = [
-  { key: 'MaxPlayers', labelKey: 'max_players_label', type: 'number' },
-  { key: 'MaxCars',    labelKey: 'max_cars_label',    type: 'number' },
-  { key: 'Private',    labelKey: 'private_label',     type: 'toggle' },
-  { key: 'LogChat',    labelKey: 'log_chat_label',    type: 'toggle' },
-  { key: 'Tags',       labelKey: 'tags_label',        type: 'text' },
-  { key: 'Debug',      labelKey: 'debug_label',       type: 'toggle' },
-]
+/* Les réglages viennent de la carte unique (lib/reglages.ts), la même que cherche Ctrl+K. */
+const COURANTS_TOUS = reglagesDe('config', false)
+const AVANCES_TOUS  = reglagesDe('config', true)
 
 interface SectionConfigProps {
   instanceId: string
+  nomServeur: string
+  // Réglage visé par la palette Ctrl+K. Le jeton change à chaque appel, même pour le même
+  // réglage, pour que l'écran y retourne quand on le redemande.
+  cibleReglage?: { cle: string; jeton: number } | null
+  onAller: (section: string) => void
   canRestart: boolean
   restarting: boolean
   onRestart: () => void
 }
 
-export function SectionConfig({ instanceId, canRestart, restarting, onRestart }: SectionConfigProps) {
+export function SectionConfig({ instanceId, nomServeur, cibleReglage, onAller, canRestart, restarting, onRestart }: SectionConfigProps) {
   const { t } = useI18n()
+  const { toast } = useToast()
   const [cfg, setCfg]     = useState<Record<string,string>>({})
   const [name, setName]   = useState('')
   const [desc2, setDesc2] = useState('')
@@ -96,76 +101,118 @@ export function SectionConfig({ instanceId, canRestart, restarting, onRestart }:
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault(); setSaving(true); setSaved(false)
+    const fd = new FormData(e.currentTarget)
     const updates: Record<string,string> = { Name: name, Description: desc2 }
-    for (const {key, type} of CONFIG_KEY_DEFS) {
-      if (type === 'toggle') updates[key] = cfg[key] ?? 'false'
-      else {
-        const fd = new FormData(e.currentTarget)
-        updates[key] = fd.get(key) as string
-      }
+    for (const r of [...COURANTS_TOUS, ...AVANCES_TOUS].filter(x => !x.superadmin || getStoredUser()?.role === 'superadmin')) {
+      if (r.cle === 'Name' || r.cle === 'Description' || r.type === 'lecture') continue
+      updates[r.cle] = r.type === 'interrupteur' ? (cfg[r.cle] ?? 'false') : (fd.get(r.cle) as string)
     }
-    try { await api.updateConfig(instanceId, updates); setSaved(true); setTimeout(() => setSaved(false), 2000) }
-    catch (err: unknown) { setError(err instanceof Error ? err.message : t('error')) }
+    try {
+      await api.updateConfig(instanceId, updates)
+      setSaved(true); setTimeout(() => setSaved(false), 2000)
+      toast(t('config_saved_toast'))
+    }
+    catch (err: unknown) {
+      const m = err instanceof Error ? err.message : t('error')
+      setError(m); toast(m, 'alerte')
+    }
     finally { setSaving(false) }
   }
 
   const copyLogs = () => navigator.clipboard.writeText(logs.join('\n'))
 
-  const logColor = (l: string) =>
-    l.includes('ERROR') ? 'text-red-600 dark:text-red-400' :
-    l.includes('WARN') ? 'text-yellow-600 dark:text-yellow-400' :
-    l.includes('Connected') ? 'text-green-600 dark:text-green-400' :
-    l.includes('Disconnected') ? 'text-orange-600 dark:text-orange-400' :
-    'text-zinc-600 dark:text-zinc-400'
+  // Même lecture des lignes que l'écran « Journaux » : une seule source (lib/journal.ts).
+  const logColor = (l: string) => couleurLigne(typeDeLigne(l))
+
+  const estSuper = getStoredUser()?.role === 'superadmin'
+  const visible = (r: Reglage) => reglageVisible(r, estSuper)
+  const COURANTS = COURANTS_TOUS.filter(visible)
+  const AVANCES  = AVANCES_TOUS.filter(visible)
+
+  /* Venu de la palette Ctrl+K : amener au champ visé. Si le réglage dort sous « Avancé »,
+     le bloc s'ouvre d'abord (sinon on surlignerait un champ invisible). */
+  const cibleAvancee = !!cibleReglage && AVANCES.some(r => r.cle === cibleReglage.cle)
+  useEffect(() => {
+    if (!cibleReglage || loading) return
+    if (!COURANTS.concat(AVANCES).some(r => r.cle === cibleReglage.cle)) return
+    let retrait: ReturnType<typeof setTimeout> | undefined
+    // Un tour d'horloge pour laisser le bloc « Avancé » s'ouvrir avant de mesurer la position.
+    const pose = setTimeout(() => {
+      const el = document.querySelector<HTMLElement>(`[data-reglage="${CSS.escape(cibleReglage.cle)}"]`)
+      if (!el) return
+      el.classList.add('reglage-vise')
+      // Le curseur va dans le contrôle quand il y en a un : on arrive pour le changer.
+      // `preventScroll` d'abord : sinon le navigateur fait son propre saut minimal et coupe
+      // le défilement qui suit, laissant le champ collé au bas de la fenêtre.
+      el.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, select, [contenteditable="true"]')
+        ?.focus({ preventScroll: true })
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      retrait = setTimeout(() => el.classList.remove('reglage-vise'), 2200)
+    }, 80)
+    return () => { clearTimeout(pose); clearTimeout(retrait) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cibleReglage?.jeton, loading])
+
+  const champ = (r: Reglage) => {
+    const id = `config-${r.cle}`
+    return (
+      <ChampReglage key={r.cle} cle={r.cle} nom={t(r.nom)} aide={t(r.aide)} htmlFor={id}
+                    haut={r.cle === 'Name' || r.cle === 'Description' || r.type === 'texte_long'}>
+        {r.cle === 'Name' ? (
+          <BeamMPTextEditor id={id} name="Name" value={name} onChange={setName} placeholder={t('server_name_placeholder')} />
+        ) : r.cle === 'Description' ? (
+          <BeamMPTextEditor id={id} name="Description" value={desc2} onChange={setDesc2} multiline placeholder={t('description_placeholder')} />
+        ) : r.type === 'lecture' ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[12.5px] text-zinc-600 dark:text-zinc-300 break-all">
+              {cfg[r.cle] || '—'}
+            </span>
+            {r.renvoi && (
+              <button type="button" onClick={() => onAller(r.renvoi!.section)}
+                className="cible inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs text-accent hover:bg-accent-dim transition-colors">
+                {t('se_change_dans')} {t(r.renvoi.ecranCle)} ↗
+              </button>
+            )}
+          </div>
+        ) : r.type === 'secret' ? (
+          <input id={id} name={r.cle} type="password" autoComplete="off" className="input"
+            placeholder={cfg['AuthKeySet'] === 'true' ? t('secret_enregistre') : t('secret_absent')} />
+        ) : r.type === 'interrupteur' ? (
+          <div className="flex items-center gap-2">
+            <Toggle checked={cfg[r.cle] === 'true'}
+              onChange={() => setCfg(c => ({ ...c, [r.cle]: c[r.cle] === 'true' ? 'false' : 'true' }))} />
+            <span className="text-xs text-zinc-500">{cfg[r.cle] === 'true' ? t('enabled') : t('disabled')}</span>
+          </div>
+        ) : (
+          <input id={id} name={r.cle} defaultValue={cfg[r.cle] ?? ''}
+            type={r.type === 'nombre' ? 'number' : 'text'} className="input" />
+        )}
+      </ChampReglage>
+    )
+  }
 
   if (loading) return <p className="text-sm text-zinc-600">{t('loading')}</p>
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-      {/* Config form */}
-      <div className="card p-5 space-y-1">
-        <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-4">⚙ {t('server_config')}</p>
-        {error && <p className="text-xs text-red-400 mb-3">{error}</p>}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Nom du serveur avec éditeur BeamMP */}
-          <div className="space-y-1.5">
-            <label htmlFor="config-name" className="inline-block text-xs text-zinc-400">{t('server_name_label')}</label>
-            <BeamMPTextEditor id="config-name" name="Name" value={name} onChange={setName} placeholder={t('server_name_placeholder')} />
-          </div>
-
-          {/* Description avec éditeur BeamMP (multiline) */}
-          <div className="space-y-1.5">
-            <label htmlFor="config-description" className="inline-block text-xs text-zinc-400">{t('description')}</label>
-            <BeamMPTextEditor id="config-description" name="Description" value={desc2} onChange={setDesc2} multiline placeholder={t('description_placeholder')} />
-          </div>
-
-          {CONFIG_KEY_DEFS.map(({key, labelKey, type}) => (
-            <div key={key} className="space-y-1.5">
-              <label htmlFor={`config-${key}`} className="inline-block text-xs text-zinc-400">{t(labelKey)}</label>
-              {type === 'toggle' ? (
-                <div className="flex items-center gap-2">
-                  <Toggle
-                    checked={cfg[key] === 'true'}
-                    onChange={() => setCfg(c => ({ ...c, [key]: c[key] === 'true' ? 'false' : 'true' }))}
-                  />
-                  <span className="text-xs text-zinc-500">{cfg[key] === 'true' ? t('enabled') : t('disabled')}</span>
-                </div>
-              ) : (
-                <input id={`config-${key}`} name={key} defaultValue={cfg[key] ?? ''} type={type} className="input" />
-              )}
-            </div>
-          ))}
-          <button type="submit" disabled={saving} className="btn-accent w-full justify-center mt-2">
-            {saving ? t('saving') : saved ? t('saved') : t('save_config')}
-          </button>
-        </form>
-      </div>
+    <div className="grid-fluide [--min:440px] gap-5">
+      {/* Les réglages du serveur : une carte, des noms en clair, les rares repliés */}
+      <CarteReglages
+        titre={t('carte_serveur_jeu')}
+        portee={`${t('server_scope')} ${nomServeur}`}
+        erreur={error}
+        enCours={saving}
+        enregistre={saved}
+        onSubmit={handleSubmit}
+        avance={{ nombre: AVANCES.length, contenu: AVANCES.map(champ),
+                  ouvrirJeton: cibleAvancee ? cibleReglage!.jeton : undefined }}>
+        {COURANTS.map(champ)}
+      </CarteReglages>
 
       {/* Logs */}
       <div className="card overflow-hidden flex flex-col">
         <div className="flex items-center justify-between p-3 border-b border-surface-border shrink-0">
           <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">● {t('server_logs')}</p>
-          <button onClick={copyLogs} className="p-1.5 text-zinc-600 hover:text-zinc-300 transition-colors" title={t('copy')} aria-label={t('copy')}><Copy size={13} /></button>
+          <button onClick={copyLogs} className="cible grid place-items-center p-1.5 text-zinc-600 hover:text-zinc-300 transition-colors" title={t('copy')} aria-label={t('copy')}><Copy size={13} /></button>
         </div>
         <div ref={logsRef} onScroll={handleLogsScroll} className="flex-1 overflow-y-auto p-3 font-mono text-[11px] leading-relaxed bg-surface min-h-[300px] max-h-[400px]">
           {logs.length === 0 ? <span className="text-zinc-700">{t('no_log')}</span> :
@@ -216,9 +263,9 @@ export function SectionConfig({ instanceId, canRestart, restarting, onRestart }:
                   : `${updateCheck.downgrade ? t('install_downgrade') : t('install_update')} v${updateCheck.latestVersion}${updateCheck.latestPrerelease ? ` (${t('prerelease_tag')})` : ''}`}
               </button>
             ) : (
-              <p className="text-xs text-green-600 dark:text-green-500">{t('up_to_date')}</p>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('up_to_date')}</p>
             )}
-            {updateError && <p className="text-xs text-red-400">{updateError}</p>}
+            {updateError && <p className="text-xs text-accent">{updateError}</p>}
           </div>
         )}
         <LocalServerControls instanceId={instanceId} />

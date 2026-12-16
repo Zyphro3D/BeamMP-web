@@ -110,8 +110,8 @@ export function EarthMap({ players }: { players: EarthPlayer[] }) {
               <svg width="22" height="22" viewBox="-11 -11 22 22" aria-hidden="true"
                 style={{ transform: p.h != null ? `rotate(${p.h}deg)` : undefined }}>
                 {p.h != null
-                  ? <path d="M0,-9 L7,7 L0,3 L-7,7 Z" fill="#f97316" stroke="#fff" strokeWidth="1.5" />
-                  : <circle r="6" fill="#f97316" stroke="#fff" strokeWidth="2" />}
+                  ? <path d="M0,-9 L7,7 L0,3 L-7,7 Z" fill="#e8434d" stroke="#fff" strokeWidth="1.5" />
+                  : <circle r="6" fill="#e8434d" stroke="#fff" strokeWidth="2" />}
               </svg>
               <span className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/70 px-1.5 py-0.5 text-[11px] text-white"
                 style={{ top: 24 + dy }}>

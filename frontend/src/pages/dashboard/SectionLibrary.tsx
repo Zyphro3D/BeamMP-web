@@ -41,7 +41,7 @@ export function SectionLibrary({ instanceId, onRefresh }: { instanceId: string; 
         <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">{t('library_title')}</p>
         <p className="text-[11px] text-zinc-500 mt-1">{t('library_hint')}</p>
       </div>
-      {error && <p role="alert" className="p-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p role="alert" className="p-3 text-sm text-accent">{error}</p>}
       <ul className="divide-y divide-surface-border">
         {!items && <li className="p-6 text-center text-xs text-zinc-500">{t('loading')}</li>}
         {items?.length === 0 && <li className="p-6 text-center text-xs text-zinc-500">{t('library_empty')}</li>}
@@ -60,7 +60,7 @@ export function SectionLibrary({ instanceId, onRefresh }: { instanceId: string; 
                 </p>
               </div>
               {here
-                ? <span className="badge-zinc">{t('library_on_this_server')}</span>
+                ? <span className="badge-neutre">{t('library_on_this_server')}</span>
                 : <button type="button" className="btn-accent px-2 py-1" disabled={!!busy}
                     onClick={() => run(item.filename, () => api.addFromLibrary(instanceId, item.filename))}>
                     <Plus size={14} aria-hidden /> {t('library_add')}

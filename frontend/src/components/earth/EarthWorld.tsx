@@ -116,13 +116,13 @@ export function EarthWorld({ instanceId, data, onChanged }: Props) {
                       {size(p.size)} · {p.items} {t('earth_store_items')} · {area(p)}
                       {p.meta?.made && <> · {p.meta.made.slice(0, 10)}</>}
                     </p>
-                  ) : <p className="text-[11px] text-red-600 dark:text-red-400">{p.error}</p>}
+                  ) : <p className="text-[11px] text-accent">{p.error}</p>}
                   {p.valid && p.loaded === false && (
-                    <p className="text-[11px] text-amber-700 dark:text-amber-400">{t('earth_pack_not_loaded')}</p>
+                    <p className="text-[11px] text-accent">{t('earth_pack_not_loaded')}</p>
                   )}
                 </div>
                 <button onClick={() => remove(p.name)} disabled={!!busy}
-                  className="p-1.5 text-zinc-500 hover:text-red-500 disabled:opacity-40"
+                  className="cible grid place-items-center rounded-lg p-1.5 text-zinc-500 hover:text-accent disabled:opacity-40"
                   title={t('earth_pack_delete')} aria-label={`${t('earth_pack_delete')} ${p.name}`}>
                   <Trash2 size={13} />
                 </button>
@@ -148,7 +148,7 @@ export function EarthWorld({ instanceId, data, onChanged }: Props) {
       {data.helper && <EarthHelperCard instanceId={instanceId} helper={data.helper} modVersion={data.version} onChanged={onChanged} />}
 
       {(error || notice) && (
-        <p className={`lg:col-span-2 text-xs ${error ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}
+        <p className={`lg:col-span-2 text-xs ${error ? 'text-accent' : 'text-zinc-500 dark:text-zinc-400'}`}
           role="status">{error || notice}</p>
       )}
     </div>

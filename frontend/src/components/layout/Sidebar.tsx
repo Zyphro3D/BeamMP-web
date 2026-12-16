@@ -70,8 +70,8 @@ export function Sidebar({ section, onSection, modCount, instanceId = 'default', 
       <div className="px-4 py-2.5 border-b border-surface-border">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
-            <span className={`w-1.5 h-1.5 rounded-full ${status.online ? 'bg-green-400' : 'bg-red-400'}`} />
-            <span className={`text-xs font-medium ${status.online ? 'text-green-500 dark:text-green-400' : 'text-red-500 dark:text-red-400'}`}>
+            <span className={`w-1.5 h-1.5 rounded-full ${status.online ? 'bg-zinc-400' : 'bg-accent'}`} />
+            <span className={`text-xs font-medium ${status.online ? 'text-zinc-500 dark:text-zinc-400' : 'text-accent'}`}>
               {status.online ? t('online') : t('offline')}
             </span>
           </div>
@@ -132,7 +132,7 @@ export function Sidebar({ section, onSection, modCount, instanceId = 'default', 
             <KeyRound size={14} />
           </button>
           <button onClick={logout} title={t('nav_logout')}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-red-400 hover:bg-red-500/10 transition-colors shrink-0">
+            className="p-1.5 rounded-lg text-zinc-400 hover:text-accent hover:bg-accent/10 transition-colors shrink-0">
             <LogOut size={14} />
           </button>
         </div>

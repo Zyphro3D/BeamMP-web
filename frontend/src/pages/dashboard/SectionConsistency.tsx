@@ -60,7 +60,7 @@ export function SectionConsistency({ instanceId }: { instanceId: string }) {
   }
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="space-y-5">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -80,27 +80,27 @@ export function SectionConsistency({ instanceId }: { instanceId: string }) {
       </div>
 
       {errors._scan && (
-        <div className="card p-4 border border-red-500/30 bg-red-500/5">
-          <p className="text-sm text-red-400">{errors._scan}</p>
+        <div className="card p-4 border border-accent/30 bg-accent/5">
+          <p className="text-sm text-accent">{errors._scan}</p>
         </div>
       )}
 
       {/* Summary */}
       {report && (
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid-fluide [--min:200px]">
           <div className="stat-card">
             <p className="text-xs text-zinc-500">{t('total_issues')}</p>
             <p className="text-2xl font-bold tabular-nums mt-1">{remainingIssues.length}</p>
             <p className="text-[11px] text-zinc-600">{t('remaining_issues')}</p>
           </div>
-          <div className={`stat-card ${errors_.length > 0 ? 'border-red-500/30' : ''}`}>
-            <p className="text-xs text-zinc-500 flex items-center gap-1"><AlertCircle size={11} className="text-red-400" /> {t('errors_label')}</p>
-            <p className="text-2xl font-bold tabular-nums mt-1 text-red-400">{errors_.length}</p>
+          <div className={`stat-card ${errors_.length > 0 ? 'border-accent/30' : ''}`}>
+            <p className="text-xs text-zinc-500 flex items-center gap-1"><AlertCircle size={11} className="text-accent" /> {t('errors_label')}</p>
+            <p className="text-2xl font-bold tabular-nums mt-1 text-accent">{errors_.length}</p>
             <p className="text-[11px] text-zinc-600">{t('to_fix')}</p>
           </div>
-          <div className={`stat-card ${warnings.length > 0 ? 'border-yellow-500/30' : ''}`}>
-            <p className="text-xs text-zinc-500 flex items-center gap-1"><AlertTriangle size={11} className="text-yellow-400" /> {t('warnings_label')}</p>
-            <p className="text-2xl font-bold tabular-nums mt-1 text-yellow-400">{warnings.length}</p>
+          <div className={`stat-card ${warnings.length > 0 ? 'border-accent/30' : ''}`}>
+            <p className="text-xs text-zinc-500 flex items-center gap-1"><AlertTriangle size={11} className="text-accent" /> {t('warnings_label')}</p>
+            <p className="text-2xl font-bold tabular-nums mt-1 text-accent">{warnings.length}</p>
             <p className="text-[11px] text-zinc-600">{t('optional_label')}</p>
           </div>
         </div>
@@ -109,8 +109,8 @@ export function SectionConsistency({ instanceId }: { instanceId: string }) {
       {/* All OK */}
       {allFixed && (
         <div className="card p-6 flex flex-col items-center gap-2 text-center">
-          <CheckCircle2 size={32} className="text-green-400" />
-          <p className="text-sm font-semibold text-green-400">{t('all_ok')}</p>
+          <CheckCircle2 size={32} className="text-zinc-400" />
+          <p className="text-sm font-semibold text-zinc-600 dark:text-zinc-300">{t('all_ok')}</p>
           <p className="text-xs text-zinc-500">{t('all_ok_desc')}</p>
         </div>
       )}
@@ -119,7 +119,7 @@ export function SectionConsistency({ instanceId }: { instanceId: string }) {
       {errors_.length > 0 && (
         <div className="card overflow-hidden">
           <div className="p-3 border-b border-surface-border flex items-center justify-between">
-            <span className="text-xs font-semibold text-red-400 uppercase tracking-wider flex items-center gap-1.5">
+            <span className="text-xs font-semibold text-accent uppercase tracking-wider flex items-center gap-1.5">
               <AlertCircle size={13} /> {t('errors_label')} ({errors_.length})
             </span>
             <button onClick={() => fixAll(errors_)} className="text-xs text-accent hover:underline flex items-center gap-1">
@@ -140,7 +140,7 @@ export function SectionConsistency({ instanceId }: { instanceId: string }) {
       {warnings.length > 0 && (
         <div className="card overflow-hidden">
           <div className="p-3 border-b border-surface-border flex items-center justify-between">
-            <span className="text-xs font-semibold text-yellow-400 uppercase tracking-wider flex items-center gap-1.5">
+            <span className="text-xs font-semibold text-accent uppercase tracking-wider flex items-center gap-1.5">
               <AlertTriangle size={13} /> {t('warnings_label')} ({warnings.length})
             </span>
             <button onClick={() => fixAll(warnings)} className="text-xs text-accent hover:underline flex items-center gap-1">

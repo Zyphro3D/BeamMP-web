@@ -15,6 +15,9 @@ export function useServerStatus(instanceId: string) {
   const [status, setStatus] = useState<ServerStatus>(DEFAULT)
 
   useEffect(() => {
+    // Au premier rendu, aucun serveur n'est encore choisi : ouvrir le flux donnerait
+    // « /api/i//stream », un 404 à chaque chargement du tableau de bord.
+    if (!instanceId) return
     const es = new EventSource(`/api/i/${instanceId}/stream`)
     es.onmessage = (e) => {
       try { setStatus(JSON.parse(e.data) as ServerStatus) } catch { /* noop */ }

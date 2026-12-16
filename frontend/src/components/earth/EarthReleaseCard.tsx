@@ -37,7 +37,7 @@ export function EarthReleaseCard({ instanceId, canRestart, restarting, onRestart
         <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider flex items-center gap-1.5">
           <Tag size={13} /> {t('earth_version')}
         </p>
-        <button onClick={() => load(true)} disabled={!!busy} className="p-1.5 text-zinc-500 hover:text-zinc-300"
+        <button onClick={() => load(true)} disabled={!!busy} className="cible grid place-items-center rounded-lg p-1.5 text-zinc-500 hover:text-zinc-300"
           title={t('earth_version_check')} aria-label={t('earth_version_check')}><RefreshCw size={13} /></button>
       </div>
       {!rel ? <p className="text-xs text-zinc-500">{error || t('loading')}</p> : (
@@ -52,7 +52,7 @@ export function EarthReleaseCard({ instanceId, canRestart, restarting, onRestart
                 : (rel.latest ?? '—')}
             </dd>
           </dl>
-          {rel.error && <p className="text-xs text-amber-700 dark:text-amber-400">{rel.error}</p>}
+          {rel.error && <p className="text-xs text-accent">{rel.error}</p>}
           {rel.updateAvailable ? (
             <button className="btn-accent w-full justify-center disabled:opacity-40" disabled={!!busy}
               onClick={() => act('install', () => api.installEarthRelease(instanceId),
@@ -62,7 +62,7 @@ export function EarthReleaseCard({ instanceId, canRestart, restarting, onRestart
               {rel.size ? <span className="opacity-70">({Math.round(rel.size / 1048576)} Mo)</span> : null}
             </button>
           ) : rel.latest && rel.installed === rel.latest && (
-            <p className="text-xs text-green-700 dark:text-green-500">{t('up_to_date')}</p>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('up_to_date')}</p>
           )}
           {rel.previous && (
             <button className="btn-ghost w-full justify-center disabled:opacity-40" disabled={!!busy}
@@ -83,7 +83,7 @@ export function EarthReleaseCard({ instanceId, canRestart, restarting, onRestart
           </button>
         </div>
       )}
-      {error && rel && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
+      {error && rel && <p className="text-xs text-accent">{error}</p>}
     </div>
   )
 }

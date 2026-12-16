@@ -8,6 +8,7 @@ import { api }       from './lib/api'
 import { CookieBanner } from './components/ui/CookieBanner'
 import { ThemeProvider } from './context/ThemeContext'
 import { I18nProvider }  from './context/I18nContext'
+import { ToastProvider } from './context/ToastContext'
 import { isAuthenticated } from './lib/auth'
 
 // ── Error Boundary ────────────────────────────────────────────
@@ -55,7 +56,7 @@ class ErrorBoundary extends React.Component<
       return (
         <div className="min-h-screen bg-surface flex flex-col items-center justify-center gap-4 px-4">
           <div className="card max-w-md w-full p-8 text-center space-y-4">
-            <p className="text-2xl font-bold text-red-400">{msgs.title}</p>
+            <p className="text-2xl font-bold text-accent">{msgs.title}</p>
             <p className="text-sm text-zinc-500">{this.state.message}</p>
             <button
               onClick={() => { this.setState({ hasError: false, message: '' }); window.location.href = '/' }}
@@ -95,6 +96,7 @@ export default function App() {
     <ErrorBoundary>
       <ThemeProvider>
         <I18nProvider>
+          <ToastProvider>
           <BrowserRouter>
             <SetupGate />
             <Routes>
@@ -109,6 +111,7 @@ export default function App() {
             </Routes>
             <CookieBanner />
           </BrowserRouter>
+          </ToastProvider>
         </I18nProvider>
       </ThemeProvider>
     </ErrorBoundary>

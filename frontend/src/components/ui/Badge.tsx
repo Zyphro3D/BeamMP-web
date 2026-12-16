@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
 
-type Color = 'green' | 'red' | 'blue' | 'yellow' | 'gray'
+/* Trois rôles seulement, charte Zyphro « Carbone » : alerte = un geste est attendu,
+   or = mise en valeur, neutre = tout le reste (dont « ça va bien »). */
+type Role = 'alerte' | 'or' | 'neutre'
 
-export function Badge({ color, children }: { color: Color; children: ReactNode }) {
-  return <span className={`badge-${color}`}>{children}</span>
+export function Badge({ role, children }: { role: Role; children: ReactNode }) {
+  return <span className={`badge-${role}`}>{children}</span>
 }

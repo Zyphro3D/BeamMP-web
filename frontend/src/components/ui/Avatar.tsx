@@ -1,4 +1,5 @@
-const COLORS = ['bg-orange-500', 'bg-blue-500', 'bg-green-500', 'bg-purple-500', 'bg-pink-500', 'bg-cyan-500', 'bg-yellow-500']
+// Charte Carbone : pas de teinte d'identité, seulement des gris (texte blanc lisible sur chacun).
+const COLORS = ['bg-zinc-600', 'bg-zinc-700', 'bg-zinc-800', 'bg-neutral-600', 'bg-neutral-700', 'bg-stone-600', 'bg-stone-700']
 
 export function Avatar({ name, size = 7 }: { name: string; size?: number }) {
   const color = COLORS[name.charCodeAt(0) % COLORS.length]

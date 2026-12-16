@@ -8,12 +8,13 @@ import { formatUptimeMs } from '../../lib/format'
 import { Avatar } from '../../components/ui/Avatar'
 
 function activityColor(type: ActivityEvent['type']): string {
-  return type === 'player_join'    ? 'bg-green-400'
+  // Charte Carbone : seul ce qui demande un geste est rouge ; le reste est gris, l'or met en valeur.
+  return type === 'player_join'    ? 'bg-zinc-400'
     : type === 'player_leave'   ? 'bg-zinc-500'
-    : type === 'mod_upload'     ? 'bg-accent'
-    : type === 'server_restart' ? 'bg-red-400'
-    : type === 'server_update'  ? 'bg-yellow-400'
-    : 'bg-blue-400'
+    : type === 'mod_upload'     ? 'bg-gold'
+    : type === 'server_restart' ? 'bg-accent'
+    : type === 'server_update'  ? 'bg-gold'
+    : 'bg-zinc-400'
 }
 
 // Phrase dans la langue de l'utilisateur : clé activity_<type> (+ _on/_off pour un interrupteur), valeurs dans
@@ -50,7 +51,7 @@ export function SectionDashboard({ instanceId, mods, maps, vehicles, loading }: 
       value: status.maxPlayers > 0 ? `${status.playerCount}` : String(status.playerCount),
       sub: status.maxPlayers > 0 ? `/ ${status.maxPlayers}` : t('connected_players'),
       icon: <Users size={18} />,
-      color: 'text-green-400',
+      color: 'text-zinc-400',
       dot: status.online,
     },
     {
@@ -58,28 +59,28 @@ export function SectionDashboard({ instanceId, mods, maps, vehicles, loading }: 
       value: `${activeMods.length}`,
       sub: `${mods.length - activeMods.length} ${t('inactive')}`,
       icon: <Package size={18} />,
-      color: 'text-accent',
+      color: 'text-gold',
     },
     {
       label: t('vehicles'),
       value: `${activeVehicles.length}`,
       sub: `${vehicles.length - activeVehicles.length} ${t('inactive')}`,
       icon: <Car size={18} />,
-      color: 'text-blue-400',
+      color: 'text-zinc-400',
     },
     {
       label: t('uptime'),
       value: formatUptimeMs(status.uptimeMs),
       sub: status.online ? `${new Date(Date.now() - (status.uptimeMs ?? 0)).toLocaleTimeString(undefined, { hour:'2-digit', minute:'2-digit' })}` : t('offline'),
       icon: <Clock size={18} />,
-      color: 'text-purple-400',
+      color: 'text-zinc-400',
     },
   ]
 
   return (
     <div className="space-y-5">
       {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid-fluide [--min:200px]">
         {stats.map((s) => (
           <div key={s.label} className="stat-card">
             <div className="flex items-center justify-between">
@@ -89,7 +90,7 @@ export function SectionDashboard({ instanceId, mods, maps, vehicles, loading }: 
             <div className="flex items-baseline gap-1.5 mt-1">
               <span className="text-2xl font-bold tabular-nums">{s.value}</span>
               {s.dot !== undefined && (
-                <span className={`w-1.5 h-1.5 rounded-full ${s.dot ? 'bg-green-400' : 'bg-red-400'} mb-0.5`} />
+                <span className={`w-1.5 h-1.5 rounded-full ${s.dot ? 'bg-zinc-400' : 'bg-accent'} mb-0.5`} />
               )}
             </div>
             <p className="text-[11px] text-zinc-600">{s.sub}</p>
@@ -104,26 +105,28 @@ export function SectionDashboard({ instanceId, mods, maps, vehicles, loading }: 
             <p className="text-xs text-zinc-500 whitespace-pre-line leading-relaxed">{status.sdesc}</p>
           </div>
           <div className="shrink-0 flex flex-col items-end gap-1">
-            {status.version && <span className="badge-zinc text-[10px] font-mono">v{status.version}</span>}
-            {status.location && <span className="badge-zinc text-[10px]">🌍 {status.location}</span>}
+            {status.version && <span className="badge-neutre text-[10px] font-mono">v{status.version}</span>}
+            {status.location && <span className="badge-neutre text-[10px]">🌍 {status.location}</span>}
           </div>
         </div>
       )}
 
       {/* Map + Players + Activity */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="grid-fluide [--min:320px] gap-4">
         {/* Active map */}
-        <div className="lg:col-span-2 card overflow-hidden">
+        <div className="card overflow-hidden flex flex-col">
           <div className="p-3 border-b border-surface-border flex items-center justify-between">
             <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">{t('carte_active')}</span>
           </div>
           {activeMap ? (
-            <div className="flex gap-4 p-4">
+            <div className="flex gap-4 p-4 flex-1 min-h-0">
+              {/* L'image prend la hauteur de la carte : pas de vide sous le texte quand la colonne
+                  voisine est plus haute (règle « aucun trou dans une page »). */}
               {activeMap.image ? (
                 <img src={`/images/${activeMap.image}`} alt={activeMap.name}
-                  className="w-28 h-20 object-cover rounded-lg bg-surface shrink-0" />
+                  className="w-40 self-stretch min-h-20 object-cover rounded-lg bg-surface shrink-0" />
               ) : (
-                <div className="w-28 h-20 rounded-lg bg-surface flex items-center justify-center shrink-0">
+                <div className="w-40 self-stretch min-h-20 rounded-lg bg-surface flex items-center justify-center shrink-0">
                   <Map size={28} className="text-zinc-700" />
                 </div>
               )}
@@ -131,9 +134,9 @@ export function SectionDashboard({ instanceId, mods, maps, vehicles, loading }: 
                 <p className="font-semibold">{activeMap.name}</p>
                 {desc(activeMap.description, lang) && <p className="text-xs text-zinc-500 mt-1">{desc(activeMap.description, lang)}</p>}
                 <div className="flex items-center gap-2 mt-3">
-                  <span className="badge-green text-[10px]">{t('active')}</span>
+                  <span className="badge-or text-[10px]">{t('active')}</span>
                   {activeMap.map_id && (
-                    <span className="badge-zinc font-mono text-[10px]">{activeMap.map_id}</span>
+                    <span className="badge-neutre font-mono text-[10px]">{activeMap.map_id}</span>
                   )}
                 </div>
               </div>
@@ -149,7 +152,7 @@ export function SectionDashboard({ instanceId, mods, maps, vehicles, loading }: 
             <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">{t('connected_players')}</span>
             <span className="text-xs text-zinc-600">{status.players.length}</span>
           </div>
-          <div className="divide-y divide-surface-border">
+          <div className="divide-y divide-surface-border max-h-80 overflow-y-auto">
             {status.players.length === 0 ? (
               <p className="p-4 text-xs text-zinc-700 text-center">{t('no_player')}</p>
             ) : (

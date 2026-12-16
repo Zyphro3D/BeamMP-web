@@ -68,7 +68,7 @@ export function ServerCatalog({ items }: { items: CatalogItem[] }) {
             role="tab"
             aria-selected={tab === key}
             onClick={() => { setTab(key); setShown(PAGE) }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+            className={`cible flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
               tab === key
                 ? 'bg-accent text-white'
                 : 'bg-zinc-100 dark:bg-white/5 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-white/10'
@@ -84,7 +84,7 @@ export function ServerCatalog({ items }: { items: CatalogItem[] }) {
       {filtered.length === 0 ? (
         <p className="text-sm text-zinc-500 text-center py-8">{t('catalog_empty')}</p>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+        <div className="grid-cartes [--min:190px]">
           {filtered.slice(0, shown).map(item => (
             <div key={item.id} className="card overflow-hidden flex flex-col">
               <div className="relative">
@@ -100,7 +100,7 @@ export function ServerCatalog({ items }: { items: CatalogItem[] }) {
                 )}
                 {item.active && (
                   <span className="absolute top-2 left-2 flex items-center gap-1 px-2 py-0.5 rounded-full
-                                   bg-green-500/90 text-white text-[10px] font-semibold shadow-sm">
+                                   bg-gold text-zinc-900 text-[10px] font-semibold shadow-sm">
                     <span className="w-1.5 h-1.5 rounded-full bg-white" />
                     {t('catalog_in_game')}
                   </span>

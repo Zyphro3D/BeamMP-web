@@ -11,10 +11,11 @@ from pathlib import Path
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import FileResponse, JSONResponse
 from starlette.routing import Route
 
 from . import config as C
+from . import audit
 from . import library
 from .activity import log_activity
 from .agent import CHANNELS, can_restart, check_for_update, restart_via_agent, set_channel, update_via_agent
@@ -23,7 +24,7 @@ from .db import db, dumps, now_iso
 from .discord import notify_map_change, notify_mod_upload, notify_restart, notify_update
 from .files import delete_file, ensure_dir, read_text, safe_basename, tail_lines, write_text
 from .logwatch import active_alerts
-from .modstate import (ALLOWED_CONFIG_KEYS, activate_map, format_toml_value, is_earth_map, level_of, map_levels, valid_map_id, read_config_entries,
+from .modstate import (ALLOWED_CONFIG_KEYS, READONLY_CONFIG_KEYS, SECRET_CONFIG_KEYS, activate_map, format_toml_value, is_earth_map, level_of, map_levels, valid_map_id, read_config_entries,
                        set_mod_active, set_toml_key)
 from .security import ApiError, limiter, require_admin, require_auth
 from .status import invalidate_cache
@@ -165,7 +166,7 @@ async def toggle_mod(request: Request):
 
 
 async def delete_mod(request: Request):
-    require_admin(request)
+    utilisateur = require_admin(request)
     inst = instance_or_404(request.path_params["instanceId"])
     mod_id = int_param(request, "id")
     mod = db().one("SELECT * FROM mods WHERE id = ? AND instance_id = ?", [mod_id, inst.id])
@@ -179,6 +180,8 @@ async def delete_mod(request: Request):
     # Le zip reste dans la bibliothèque tant qu'un autre serveur l'utilise ; seul le lien de ce serveur part.
     await run_in_threadpool(library.forget, inst, mod)
     _drop_image_if_unused(mod["image"])
+    audit.ecrire(request, utilisateur, "mod_supprime", mod["name"], inst.id,
+                 {"fichier": mod["filename"], "type": mod["type"]})
     return ok({"deleted": True})
 
 
@@ -315,7 +318,7 @@ async def mods_from_library(request: Request):
 
 
 async def library_delete(request: Request):
-    require_admin(request)
+    utilisateur = require_admin(request)
     _library_or_400()
     filename = safe_basename(request.path_params["filename"])
     if not filename or not library.shared({"filename": filename}):
@@ -329,7 +332,45 @@ async def library_delete(request: Request):
     db().run("DELETE FROM mods WHERE filename = ?", [filename])
     await run_in_threadpool(library.unlink_everywhere, filename)
     delete_file(library.lib_file(filename))
+    audit.ecrire(request, utilisateur, "bibliotheque_zip_supprime", filename)
     return ok({"deleted": True})
+
+
+async def library_archive(request: Request):
+    """Range un zip inutilisé au lieu de l'effacer (P7) : il quitte la bibliothèque, pas le disque."""
+    utilisateur = require_admin(request)
+    _library_or_400()
+    filename = safe_basename(request.path_params["filename"])
+    if not filename or not library.shared({"filename": filename}):
+        raise ApiError(400, "Nom de fichier invalide")
+    if library.users(filename, archived=False):
+        raise ApiError(409, "Encore utilisé par un serveur : retire-le d'abord de chaque serveur")
+    if not os.path.isfile(library.lib_file(filename)):
+        raise ApiError(404, "Absent de la bibliothèque")
+    await run_in_threadpool(library.archive, filename)
+    audit.ecrire(request, utilisateur, "bibliotheque_zip_range", filename)
+    return ok({"archived": True})
+
+
+async def library_archived(request: Request):
+    require_admin(request)
+    _library_or_400()
+    return ok({"items": await run_in_threadpool(library.archived_listing)})
+
+
+async def library_restore(request: Request):
+    """Remet un zip archivé dans la bibliothèque."""
+    utilisateur = require_admin(request)
+    _library_or_400()
+    filename = safe_basename(request.path_params["filename"])
+    if not filename or not os.path.isfile(library.archive_file(filename)):
+        raise ApiError(404, "Absent de l'archive")
+    try:
+        await run_in_threadpool(library.restore, filename)
+    except FileExistsError:
+        raise ApiError(409, "Un zip du même nom est déjà dans la bibliothèque")
+    audit.ecrire(request, utilisateur, "bibliotheque_zip_remis", filename)
+    return ok({"restored": True})
 
 
 # ── Cartes ─────────────────────────────────────────────────────
@@ -380,7 +421,7 @@ async def maps_activate(request: Request):
 # ── Configuration ──────────────────────────────────────────────
 
 async def get_config(request: Request):
-    require_auth(request)
+    require_admin(request)
     inst = instance_or_404(request.path_params["instanceId"])
     content = read_text(inst.beammp.config_path)
     if not content:
@@ -389,12 +430,23 @@ async def get_config(request: Request):
 
 
 async def patch_config(request: Request):
-    require_admin(request)
+    utilisateur = require_admin(request)
     inst = instance_or_404(request.path_params["instanceId"])
     body = await json_body(request)
     for key in body:
+        if key in READONLY_CONFIG_KEYS:
+            # Le port vient du panneau, la carte de l'écran Cartes : on refuse plutôt que de
+            # laisser croire que c'est écrit ici (refonte 12/2026).
+            raise ApiError(400, f"Réglage décidé ailleurs dans le panneau : {key}")
         if key not in ALLOWED_CONFIG_KEYS:
             raise ApiError(400, f"Clé de configuration non autorisée : {key}")
+    # L'AuthKey est l'identité du serveur auprès de BeamMP : seul le super-admin y touche,
+    # et un champ laissé vide garde celle qui est en place (on ne l'efface pas par mégarde).
+    if "AuthKey" in body:
+        if utilisateur.get("role") != "superadmin":
+            raise ApiError(403, "AuthKey : super-admin seulement")
+        if not str(body["AuthKey"]).strip():
+            del body["AuthKey"]
     content = read_text(inst.beammp.config_path)
     if not content:
         raise ApiError(404, "ServerConfig.toml not found")
@@ -406,6 +458,9 @@ async def patch_config(request: Request):
         content = set_toml_key(content, key, format_toml_value(key, value))
     write_text(inst.beammp.config_path, content)
     invalidate_cache(inst.id)
+    # Le journal garde les clés changées ; l'AuthKey y entre comme « défini », jamais sa valeur.
+    audit.ecrire(request, utilisateur, "reglages_serveur", inst.name, inst.id,
+                 {"cles": ", ".join(sorted(body)), **{k: v for k, v in body.items() if k == "AuthKey"}})
     return ok({"updated": True})
 
 
@@ -419,6 +474,21 @@ async def get_logs(request: Request):
     n = min(n, 5000)
     lines = await run_in_threadpool(tail_lines, inst.beammp.log_path, n)
     return ok({"lines": lines})
+
+
+async def download_logs(request: Request):
+    """Le journal complet du serveur de jeu, en pièce jointe.
+
+    L'écran n'en montre que les dernières lignes ; pour chercher une panne ancienne il faut le
+    fichier entier. Il est servi tel quel, sans être chargé en mémoire par le panneau."""
+    require_admin(request)
+    inst = instance_or_404(request.path_params["instanceId"])
+    chemin = Path(inst.beammp.log_path)
+    if not chemin.is_file():
+        raise ApiError(404, "Aucun journal pour ce serveur")
+    # Nom de fichier sans rien du chemin du disque : seul l'identifiant du serveur en sort.
+    nom = f"{safe_basename(inst.id) or 'serveur'}-Server.log"
+    return FileResponse(chemin, media_type="text/plain; charset=utf-8", filename=nom)
 
 
 async def get_alerts(request: Request):
@@ -440,6 +510,7 @@ async def server_restart(request: Request):
     if not good:
         raise ApiError(502, err or "Redémarrage impossible")
     log_activity(inst.id, "server_restart", "Serveur redémarré")
+    audit.ecrire(request, user, "serveur_redemarre", inst.name, inst.id)
     await notify_restart(inst, user["username"])
     return ok({"restarted": True})
 
@@ -474,7 +545,7 @@ async def server_update_channel(request: Request):
 
 
 async def server_update(request: Request):
-    require_admin(request)
+    utilisateur = require_admin(request)
     inst = instance_or_404(request.path_params["instanceId"])
     limiter.check(request, f"update:{inst.id}", 2, 300)
     before = await check_for_update(inst)
@@ -484,6 +555,8 @@ async def server_update(request: Request):
     if not good:
         raise ApiError(502, result)
     log_activity(inst.id, "server_update", f"Serveur mis à jour vers {result}", params={"version": result})
+    audit.ecrire(request, utilisateur, "serveur_mis_a_jour", inst.name, inst.id,
+                 {"avant": before.get("currentVersion"), "apres": str(result)})
     await notify_update(inst, before.get("currentVersion"), str(result))
     return ok({"updated": True, "version": result})
 
@@ -493,7 +566,10 @@ routes = [
     Route("/api/i/{instanceId}/mods/upload", upload_mod, methods=["POST"]),
     Route("/api/i/{instanceId}/mods/from-library", mods_from_library, methods=["POST"]),
     Route("/api/library", library_list),
+    Route("/api/library/archived", library_archived),
     Route("/api/library/{filename}", library_delete, methods=["DELETE"]),
+    Route("/api/library/{filename}/archive", library_archive, methods=["POST"]),
+    Route("/api/library/{filename}/restore", library_restore, methods=["POST"]),
     Route("/api/i/{instanceId}/mods/{id}/toggle", toggle_mod, methods=["POST"]),
     Route("/api/i/{instanceId}/mods/{id}", delete_mod, methods=["DELETE"]),
     Route("/api/i/{instanceId}/mods/{id}/official", toggle_official, methods=["PATCH"]),
@@ -503,6 +579,7 @@ routes = [
     Route("/api/i/{instanceId}/config", get_config, methods=["GET"]),
     Route("/api/i/{instanceId}/config", patch_config, methods=["PATCH"]),
     Route("/api/i/{instanceId}/logs", get_logs),
+    Route("/api/i/{instanceId}/logs/download", download_logs),
     Route("/api/i/{instanceId}/alerts", get_alerts),
     Route("/api/i/{instanceId}/server/restart", server_restart, methods=["POST"]),
     Route("/api/i/{instanceId}/server/update-check", server_update_check),

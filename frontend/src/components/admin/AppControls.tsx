@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ArrowUpCircle, Play, RefreshCw, Square } from 'lucide-react'
 import { api, type LocalServerState, type PanelUpdate } from '../../lib/api'
 import { useI18n } from '../../context/I18nContext'
+import { getStoredUser } from '../../lib/auth'
 
 // Serveur lancé par le panel lui-même (appli Windows) : état, démarrer, arrêter.
 // Ne s'affiche pas quand le serveur est géré ailleurs (systemd + beammp-agent).
@@ -27,7 +28,7 @@ export function LocalServerControls({ instanceId }: { instanceId: string }) {
     <div className="p-3 border-t border-surface-border shrink-0 space-y-2">
       <div className="flex items-center justify-between text-xs">
         <span className="text-zinc-500">{t('local_server')}</span>
-        <span className={state.running ? 'text-green-600 dark:text-green-500' : 'text-zinc-500'}>
+        <span className={state.running ? 'text-zinc-600 dark:text-zinc-300' : 'text-zinc-500'}>
           ● {state.running ? t('local_server_running') : t('local_server_stopped')}
         </span>
       </div>
@@ -41,7 +42,7 @@ export function LocalServerControls({ instanceId }: { instanceId: string }) {
           <Square size={12} />{t('local_server_stop')}
         </button>
       </div>
-      {(error || state.error) && <p className="text-xs text-red-400">{error || state.error}</p>}
+      {(error || state.error) && <p className="text-xs text-accent">{error || state.error}</p>}
     </div>
   )
 }
@@ -101,6 +102,8 @@ export function PanelUpdateCard() {
         <>
           {u.fullRequired ? (
             <p className="text-xs text-zinc-500">{t('panel_update_full').replace('{v}', u.version)}</p>
+          ) : getStoredUser()?.role !== 'superadmin' ? (
+            <p className="text-xs text-zinc-500">{t('panel_update_superadmin').replace('{v}', u.version)}</p>
           ) : (
             <button onClick={install} disabled={busy} className="btn-accent w-full justify-center disabled:opacity-40">
               <ArrowUpCircle size={13} />
@@ -111,7 +114,7 @@ export function PanelUpdateCard() {
         </>
       ) : (
         <div className="flex items-center justify-between gap-2">
-          <p className={`text-xs ${u.phase === 'error' ? 'text-zinc-500' : 'text-green-600 dark:text-green-500'}`}>
+          <p className={`text-xs ${u.phase === 'error' ? 'text-accent' : 'text-zinc-600 dark:text-zinc-300'}`}>
             {u.phase === 'error' ? u.error : u.phase === 'current' ? t('up_to_date') : ''}
           </p>
           <button onClick={check} disabled={busy} className="btn-ghost text-xs shrink-0 disabled:opacity-40">
@@ -120,9 +123,9 @@ export function PanelUpdateCard() {
         </div>
       )}
       {hostFailed && !restarting && u.host?.message && (
-        <p className="text-xs text-red-400">{t('panel_update_failed')} {u.host.message}</p>
+        <p className="text-xs text-accent">{t('panel_update_failed')} {u.host.message}</p>
       )}
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {error && <p className="text-xs text-accent">{error}</p>}
     </div>
   )
 }

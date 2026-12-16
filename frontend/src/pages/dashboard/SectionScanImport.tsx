@@ -49,8 +49,8 @@ export function SectionScanImport({ instanceId, onRefresh }: { instanceId: strin
   }
 
   const statusColor = (status: 'imported' | 'updated' | 'skipped' | 'error') => {
-    if (status === 'imported' || status === 'updated') return 'text-green-400'
-    if (status === 'error')    return 'text-red-400'
+    if (status === 'imported' || status === 'updated') return 'text-zinc-400'
+    if (status === 'error')    return 'text-accent'
     return 'text-zinc-500'
   }
 
@@ -62,7 +62,7 @@ export function SectionScanImport({ instanceId, onRefresh }: { instanceId: strin
   }
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="space-y-5">
       {/* Header */}
       <div className="card p-5 space-y-3">
         <div className="flex items-start gap-3">
@@ -83,18 +83,18 @@ export function SectionScanImport({ instanceId, onRefresh }: { instanceId: strin
             <><FolderInput size={14} />{t('import_run')}</>
           )}
         </button>
-        {error && <p className="text-xs text-red-400">{error}</p>}
+        {error && <p className="text-xs text-accent">{error}</p>}
       </div>
 
       {/* Summary */}
       {report && (
         <>
-          <div className="grid grid-cols-4 gap-3">
+          <div className="grid-fluide [--min:180px]">
             {[
               { label: t('import_total'),    value: report.total,    color: 'text-zinc-700 dark:text-zinc-300' },
-              { label: t('import_imported'), value: report.imported, color: 'text-green-400' },
+              { label: t('import_imported'), value: report.imported, color: 'text-zinc-400' },
               { label: t('import_skipped'),  value: report.skipped,  color: 'text-zinc-500' },
-              { label: t('import_errors'),   value: report.errors,   color: 'text-red-400'  },
+              { label: t('import_errors'),   value: report.errors,   color: 'text-accent'  },
             ].map(({ label, value, color }) => (
               <div key={label} className="card p-4 text-center">
                 <p className={`text-2xl font-bold ${color}`}>{value}</p>
@@ -131,17 +131,17 @@ export function SectionScanImport({ instanceId, onRefresh }: { instanceId: strin
                       <td className="p-3 text-zinc-500">{typeLabel(r.type)}</td>
                       <td className="p-3">
                         {r.hasImage
-                          ? <CheckCircle2 size={13} className="text-green-400" />
+                          ? <CheckCircle2 size={13} className="text-zinc-400" />
                           : <span className="text-zinc-600">—</span>
                         }
                       </td>
                       <td className={`p-3 font-medium ${statusColor(r.status)}`}>
                         {t(`import_status_${r.status}`)}
                         {r.reason
-                          ? <span className={`block font-normal ${r.status === 'error' ? 'text-red-400/70' : 'text-zinc-500'}`} title={r.error}>
+                          ? <span className={`block font-normal ${r.status === 'error' ? 'text-accent/70' : 'text-zinc-500'}`} title={r.error}>
                               {t(`import_reason_${r.reason}`)}
                             </span>
-                          : r.error && <span className="ml-1 text-red-400/70 font-normal">({r.error})</span>}
+                          : r.error && <span className="ml-1 text-accent/70 font-normal">({r.error})</span>}
                       </td>
                     </tr>
                   ))}
@@ -168,7 +168,7 @@ export function SectionScanImport({ instanceId, onRefresh }: { instanceId: strin
             <><Sparkles size={14} />{t('analyze_existing_run')}</>
           )}
         </button>
-        {analyzeError && <p className="text-xs text-red-400">{analyzeError}</p>}
+        {analyzeError && <p className="text-xs text-accent">{analyzeError}</p>}
         {analyzeReport && (
           <p className="text-xs text-zinc-500">
             {t('analyze_result').replace('{n}', String(analyzeReport.analyzed))}
@@ -197,7 +197,7 @@ export function SectionScanImport({ instanceId, onRefresh }: { instanceId: strin
                     <td className="py-2 pr-3 font-mono text-zinc-400">{p.name}</td>
                     <td className="py-2 pr-3 text-zinc-500">{t('plugins_lua_files').replace('{n}', String(p.luaFiles))}</td>
                     <td className="py-2 pr-3 text-zinc-500">{(p.sizeBytes / 1024 / 1024).toFixed(1)} MB</td>
-                    <td className={`py-2 ${p.active ? 'text-green-400' : 'text-zinc-500'}`}>
+                    <td className={`py-2 ${p.active ? 'text-gold' : 'text-zinc-500'}`}>
                       {p.active ? t('plugins_active') : t('plugins_parked')}
                       {p.managedBy && ` · ${p.managedBy}`}
                     </td>

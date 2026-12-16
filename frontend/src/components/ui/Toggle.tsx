@@ -12,6 +12,7 @@ export function Toggle({ checked, onChange, disabled, label }: Props) {
   return (
     <button
       role="switch"
+      data-cible-etendue
       aria-checked={checked}
       aria-label={label}
       onClick={onChange}
