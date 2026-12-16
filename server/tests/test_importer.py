@@ -52,6 +52,8 @@ def test_import_pg_dump(tmp_path):
     boss = db().one("SELECT * FROM users WHERE id = 1")
     assert boss["password"].startswith("$2b$12$") and boss["created_at"] == "2025-08-30T12:00:00.123Z"
     assert db().one("SELECT created_at FROM users WHERE id = 2")["created_at"] == "2025-09-01T06:00:00.000Z"
+    # Le rôle moderator de la v2 n'existe plus (3.6) : le compte arrive en admin.
+    assert db().one("SELECT role FROM users WHERE id = 2")["role"] == "admin"
     assert db().one("SELECT beammp_username FROM known_players WHERE id = 2")["beammp_username"] == "Tab\tName"
 
     car = db().one("SELECT * FROM mods WHERE id = 7")

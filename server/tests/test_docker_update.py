@@ -68,7 +68,7 @@ def test_host_status_is_read_and_stale_status_ignored(host_dir):
     assert updater.public_state()["host"] == {}
 
 
-def test_moderator_cannot_request_update(client, host_dir):
+def test_admin_cannot_request_update(client, host_dir):
     from beammp_panel.db import db
     from beammp_panel.security import hash_password
     from .conftest import login

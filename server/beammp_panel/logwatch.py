@@ -113,6 +113,9 @@ async def handle_join(inst: InstanceConfig, username: str) -> None:
            ON CONFLICT (instance_id, beammp_username) DO UPDATE
              SET connection_count = connection_count + 1, last_seen = excluded.last_seen""",
         [inst.id, username, now, now])
+    # Une ligne par passage : c'est l'historique de la fiche joueur (P6).
+    db().run("INSERT INTO player_sessions (instance_id, beammp_username, joined_at) VALUES (?, ?, ?)",
+             [inst.id, username, now])
     row = db().one("SELECT connection_count FROM known_players WHERE instance_id = ? AND beammp_username = ?",
                    [inst.id, username])
     count = row["connection_count"] if row else 1
@@ -134,6 +137,13 @@ async def handle_leave(inst: InstanceConfig, username: str) -> None:
     if seconds > 0:
         db().run("UPDATE known_players SET total_seconds = total_seconds + ? WHERE instance_id = ? AND beammp_username = ?",
                  [seconds, inst.id, username])
+    # La session ouverte la plus récente se referme ici. Celles restées ouvertes (panneau
+    # arrêté pendant la partie) gardent left_at à NULL plutôt qu'une durée inventée.
+    db().run("UPDATE player_sessions SET left_at = ?, seconds = ? "
+             "WHERE id = (SELECT id FROM player_sessions "
+             "            WHERE instance_id = ? AND beammp_username = ? AND left_at IS NULL "
+             "            ORDER BY joined_at DESC LIMIT 1)",
+             [now_iso(), seconds, inst.id, username])
     mins, secs = divmod(seconds, 60)
     duration = f"{mins}m {secs}s" if mins else f"{secs}s"
     log_activity(inst.id, "player_leave", f"{username} s'est déconnecté · {duration} de session", username,

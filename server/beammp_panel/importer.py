@@ -151,6 +151,9 @@ def import_rows(db_path: str, rows: Iterator[tuple[str, dict[str, Any]]], *, for
             t.run(f"DELETE FROM {table}")
         for table in TABLES:  # users d'abord : account_requests y fait référence
             for row in buffered[table]:
+                # La v2 avait un rôle moderator ; le panneau n'en a plus que deux (3.6).
+                if table == "users" and row.get("role") not in ("superadmin", "admin"):
+                    row = row | {"role": "admin"}
                 cols = list(row)
                 t.run(f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({', '.join('?' for _ in cols)})",
                       [row[c] for c in cols])

@@ -320,3 +320,45 @@ def listing() -> list[dict[str, Any]]:
             "archived": sorted({r["instance_id"] for r in rows if r["instance_id"] not in names}),
         })
     return out
+
+
+# ── archivage (P7) ─────────────────────────────────────────────
+# Ranger plutôt que supprimer : un zip de 400 Mo que plus personne n'utilise quitte la
+# bibliothèque sans disparaître du disque. Le dossier est un sous-dossier de la bibliothèque,
+# donc sur le même volume : le déplacement est instantané et ne recopie pas 88 Go.
+
+ARCHIVE_DIR = "_archive"
+
+
+def archive_dir() -> str:
+    return os.path.join(os.path.abspath(C.config.library_path), ARCHIVE_DIR)
+
+
+def archive_file(filename: str) -> str:
+    return os.path.join(archive_dir(), filename)
+
+
+def archive(filename: str) -> None:
+    """Sort un zip de la bibliothèque sans l'effacer. Les liens des serveurs sont défaits avant."""
+    unlink_everywhere(filename)
+    ensure_dir(archive_dir())
+    os.replace(lib_file(filename), archive_file(filename))
+
+
+def restore(filename: str) -> None:
+    """Remet un zip archivé dans la bibliothèque. Refuse d'écraser un zip du même nom."""
+    cible = lib_file(filename)
+    if os.path.lexists(cible):
+        raise FileExistsError(filename)
+    os.replace(archive_file(filename), cible)
+
+
+def archived_listing() -> list[dict[str, Any]]:
+    """Ce qui dort dans l'archive : nom et poids, rien d'autre — ces zips ne servent plus."""
+    try:
+        entrees = [e for e in os.scandir(archive_dir())
+                   if e.is_file(follow_symlinks=False) and e.name.lower().endswith(EXTENSIONS)]
+    except OSError:
+        return []
+    return sorted(({"filename": e.name, "size": e.stat().st_size} for e in entrees),
+                  key=lambda x: x["filename"])
