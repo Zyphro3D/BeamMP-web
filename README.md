@@ -10,10 +10,10 @@ Gestion des mods, cartes, configuration, logs et joueurs.
 | **Windows** | **Appli prête à l'emploi** : un zip à décompresser, un double-clic, un assistant. Le panel installe, démarre et surveille BeamMP-Server lui-même, et se met à jour en un clic. → [Windows](#windows-appli-prête-à-lemploi) |
 | **Linux** | **Docker** (un conteneur, à côté de BeamMP-Server géré par systemd). → [Installation](#installation) |
 
-> **v3 = moteur Python + SQLite** (branche `v3-python`). Même interface et
+> **v3 = moteur Python + SQLite** (branche `main`). Même interface et
 > même API que la v2, sans PostgreSQL ni Node.js à l'exécution. La branche
 > `v2` garde l'ancien moteur Node.js/TypeScript + PostgreSQL ; la branche
-> `main` l'ancienne V1 (PHP/MariaDB). Passer d'une v2 en place à la v3 :
+> `v1-archive` l'ancienne V1 (PHP/MariaDB). Passer d'une v2 en place à la v3 :
 > [Passage de la v2 à la v3](#passage-de-la-v2-à-la-v3).
 
 ---
@@ -701,7 +701,7 @@ docker compose start app
 Depuis le dossier d'une installation v2 en place :
 
 ```bash
-git fetch origin && git show origin/v3-python:scripts/upgrade-to-v3.sh | sh -s
+git fetch origin && git show origin/main:scripts/upgrade-to-v3.sh | sh -s
 ```
 
 Le script fait une sauvegarde `pg_dump` fraîche (avec la v2 encore en

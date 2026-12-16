@@ -4,7 +4,7 @@
 # À lancer UNE fois, depuis la racine du projet, par l'utilisateur qui gère
 # Docker. Le script n'existe pas encore dans une copie v2 : on le lit
 # directement dans la branche v3 :
-#   git fetch origin && git show origin/v3-python:scripts/upgrade-to-v3.sh | sh -s -- [branche-ou-tag]
+#   git fetch origin && git show origin/main:scripts/upgrade-to-v3.sh | sh -s -- [branche-ou-tag]
 #
 # Étapes : sauvegarde pg_dump fraîche (avec la v2 encore en place) → bascule
 # du code → construction → import de la sauvegarde dans SQLite → démarrage
@@ -15,7 +15,7 @@ set -eu
 # Dossier courant s'il contient le projet (cas « | sh -s »), sinon celui du script.
 if [ -f docker-compose.yml ] && [ -d .git ]; then :; else cd "$(dirname "$0")/.."; fi
 
-TARGET="${1:-v3-python}"
+TARGET="${1:-main}"
 PREV_REF=$(git rev-parse --abbrev-ref HEAD)
 STAMP=$(date +%Y%m%d-%H%M%S)
 DUMP="backups/pre-3.0.0-$STAMP.sql.gz"
