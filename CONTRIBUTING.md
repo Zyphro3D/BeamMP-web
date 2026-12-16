@@ -23,7 +23,8 @@ beammp-panel/
 └── .env.example            All available configuration variables
 ```
 
-The v2 engine (Node.js + Fastify + PostgreSQL) lives on the `v2` branch.
+The v2 engine (Node.js + Fastify + PostgreSQL) is kept at tag `v1.3.2`; its
+history is part of `main`.
 
 ## Development setup
 

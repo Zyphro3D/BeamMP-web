@@ -11,9 +11,10 @@ Gestion des mods, cartes, configuration, logs et joueurs.
 | **Linux** | **Docker** (un conteneur, à côté de BeamMP-Server géré par systemd). → [Installation](#installation) |
 
 > **v3 = moteur Python + SQLite** (branche `main`). Même interface et
-> même API que la v2, sans PostgreSQL ni Node.js à l'exécution. La branche
-> `v2` garde l'ancien moteur Node.js/TypeScript + PostgreSQL ; la branche
-> `v1-archive` l'ancienne V1 (PHP/MariaDB). Passer d'une v2 en place à la v3 :
+> même API que la v2, sans PostgreSQL ni Node.js à l'exécution. L'ancien
+> moteur Node.js/TypeScript + PostgreSQL se retrouve à l'étiquette `v1.3.2`
+> (son histoire fait partie de `main`) ; la branche `v1-archive` garde
+> l'ancienne V1 (PHP/MariaDB). Passer d'une v2 en place à la v3 :
 > [Passage de la v2 à la v3](#passage-de-la-v2-à-la-v3).
 
 ---
@@ -726,8 +727,8 @@ python -m beammp_panel.importer --dump backups/beammp-panel-XXXX.sql.gz --db dat
 
 ## Migration depuis la V1 (MariaDB)
 
-> Ce script fait partie de la branche `v2` (il écrit dans PostgreSQL) : pour
-> une installation V1, migrer d'abord vers la v2, puis passer en v3.
+> Ce script date de la v2 (il écrit dans PostgreSQL) : pour une installation
+> V1, migrer d'abord vers la v2 (étiquette `v1.3.2`), puis passer en v3.
 
 `scripts/migrate-v1-to-v2.mjs` reprend les données de l'ancien panel (PHP +
 MariaDB) une fois les mods déjà enregistrés en V2 via **Scan & Import**.
