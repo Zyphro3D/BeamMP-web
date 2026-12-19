@@ -1,0 +1,7 @@
+# Réseau du panneau. Équivaut au réseau « default » que Docker Compose crée tout seul ;
+# Quadlet ne crée rien d'implicite, il faut le dire.
+[Unit]
+Description=Réseau du panneau BeamMP
+
+[Network]
+NetworkName=beammp-panel

@@ -1,0 +1,48 @@
+# Conteneur « jeu » — service « jeu » du docker-compose.yml, celui qui fait tourner les
+# BeamMP-Server. Dans le compose il est derrière le profil « jeu » (COMPOSE_PROFILES) ;
+# Quadlet n'a pas de profils : l'unité est posée mais ne démarre que sur demande
+# (« systemctl --user start beammp-jeu »), parce qu'elle n'a volontairement pas de [Install].
+# Une installation qui ne s'en sert pas n'a donc rien à faire.
+#
+# Écart à connaître : en rootless, l'« user: 1000:1000 » du compose n'a plus le même sens. Les
+# fichiers de l'hôte appartiennent au compte qui porte les conteneurs ; UserNS=keep-id garde cette
+# identité dans le conteneur, ce qui est la façon rootless d'obtenir ce que le compose cherchait.
+[Unit]
+Description=Serveurs BeamMP (conteneur « jeu »)
+After=network-online.target
+
+[Container]
+ContainerName=beammp-jeu
+Image=beammp-panel.build
+# Les joueurs arrivent sur les ports de jeu de la machine.
+Network=host
+UserNS=keep-id
+DropCapability=ALL
+NoNewPrivileges=true
+RunInit=true
+Exec=python -m beammp_panel.runner
+# « entrypoint: [] » du compose : l'entrypoint de l'image passe brièvement par root pour corriger
+# les droits des volumes (chown puis gosu), ce que ce conteneur ne doit pas faire — et ne peut pas
+# faire en rootless. Quadlet ignore une clé Entrypoint vide, d'où le passage par PodmanArgs.
+PodmanArgs=--entrypoint=[]
+
+EnvironmentFile=%h/BeamMP-web/.env
+Environment=BEAMMP_MAIN_DIR=/beammp/main
+Environment=BEAMMP_SERVERS_PATH=/beammp/servers
+Environment=TZ=Europe/Paris
+
+Volume=%h/beammp/main:/beammp/main
+Volume=%h/BeamMP-web/servers:/beammp/servers
+# Au même chemin que dans le panneau : BeamMP-Server suit les liens de Client/ vers ce dossier.
+Volume=%h/BeamMP-web/bibliotheque:/beammp/bibliotheque:ro
+
+[Service]
+Restart=always
+RestartSec=10
+# Laisse aux serveurs le temps de s'arrêter proprement, comme stop_grace_period: 40s.
+TimeoutStopSec=40
+
+# Pas de section [Install], et c'est voulu : Quadlet pose lui-même le lien vers default.target
+# dès qu'une unité en porte une, si bien que le conteneur démarrerait à chaque boot — mesuré sur
+# le banc, où il est reparti tout seul après un redémarrage. Sans [Install], il ne démarre que
+# sur demande : c'est l'équivalent du profil « jeu » du compose.

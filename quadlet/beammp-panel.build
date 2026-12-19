@@ -1,0 +1,17 @@
+# Construction de l'image du panneau, équivalent du « build: » du compose.
+# Quadlet en fait un service de construction dont le conteneur dépend : l'image est
+# bâtie au premier démarrage, et reconstruite par « systemctl --user start beammp-panel-build ».
+# SetWorkingDirectory=file : le contexte de construction est le dossier du Dockerfile,
+# c'est-à-dire le dépôt — Quadlet n'accepte pas de chemin libre pour cette clé.
+[Unit]
+Description=Image du panneau BeamMP
+
+[Build]
+ImageTag=localhost/beammp-panel:latest
+File=%h/BeamMP-web/Dockerfile
+SetWorkingDirectory=file
+
+[Service]
+# Construire une image prend plus que les 90 s par défaut de systemd (pip, Node, Wine) :
+# sans cela, le service de construction est tué en pleine route.
+TimeoutStartSec=0

@@ -1,0 +1,65 @@
+# Panneau BeamMP — service « app » du docker-compose.yml.
+#
+# Deux écarts à connaître par rapport au compose :
+#   - Quadlet ne remplace pas les ${VARIABLES} dans ses valeurs : les chemins hôte que le .env
+#     décrit (BEAMMP_RESOURCES_PATH, BEAMMP_LOG_DIR, BEAMMP_CONFIG_PATH) sont ici en dur sous le
+#     dépôt. Une autre disposition se règle par un fichier d'appoint
+#     (~/.config/containers/systemd/beammp-panel.container.d/chemins.conf), pas en éditant ce fichier.
+#   - les limites de ressources ne passent plus par « deploy: » mais par systemd lui-même
+#     ([Service] MemoryMax, CPUQuota) : c'est le noyau qui les tient, pas le démon.
+[Unit]
+Description=Panneau BeamMP
+After=network-online.target
+
+[Container]
+ContainerName=beammp-panel
+Image=beammp-panel.build
+Network=beammp-panel.network
+PublishPort=3000:3000
+EnvironmentFile=%h/BeamMP-web/.env
+
+# Chemins DANS le conteneur, indépendants des chemins hôte (repris tels quels du compose).
+Environment=BEAMMP_RESOURCES_PATH=/beammp/resources
+Environment=BEAMMP_LOG_PATH=/beammp/logs/Server.log
+Environment=BEAMMP_CONFIG_PATH=/beammp/ServerConfig.toml
+Environment=DATA_DIR=/app/data
+Environment=IMAGES_PATH=/app/images
+Environment=BEAMMP_PANEL_UPDATE_DIR=/app/update
+Environment=BEAMMP_SERVERS_PATH=/beammp/servers
+Environment=BEAMMP_LIBRARY_PATH=/beammp/bibliotheque
+Environment=TZ=Europe/Paris
+# Le serveur BeamMP tourne sur l'hôte : le conteneur le joint par ce nom (statut en direct, paquet I).
+# Même valeur que le compose ; Podman fournit aussi « host.containers.internal » sans rien déclarer.
+Environment=BEAMMP_INFO_HOST=host.docker.internal
+AddHost=host.docker.internal:host-gateway
+
+Volume=beammp-panel-data.volume:/app/data
+Volume=beammp-panel-images.volume:/app/images
+Volume=%h/beammp/resources:/beammp/resources
+# Le DOSSIER contenant Server.log, pas le fichier : BeamMP-Server le recrée à chaque
+# redémarrage, et un montage sur un fichier unique resterait accroché à l'ancien inode.
+Volume=%h/beammp/logs:/beammp/logs:ro
+Volume=%h/beammp/ServerConfig.toml:/beammp/ServerConfig.toml
+Volume=%h/BeamMP-web/backups:/app/backups:ro
+Volume=%h/BeamMP-web/update:/app/update
+Volume=%h/BeamMP-web/servers:/beammp/servers
+Volume=%h/BeamMP-web/bibliotheque:/beammp/bibliotheque
+
+# Guillemets simples à l'extérieur : systemd mange le guillemet double fermant d'une valeur
+# Quadlet (mesuré — le test de santé échouait sur « Unterminated quoted string » alors que la
+# même commande rendait 200 à la main dans le conteneur).
+HealthCmd=python -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:3000/api/info", timeout=5)'
+HealthInterval=30s
+HealthTimeout=10s
+HealthRetries=3
+HealthStartPeriod=15s
+
+[Service]
+Restart=always
+RestartSec=10
+# « deploy: resources: limits » du compose, tenu par systemd.
+MemoryMax=1G
+CPUQuota=200%
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,6 @@
+# Images déposées depuis le panneau (volume « app_images » du compose).
+[Unit]
+Description=Images du panneau BeamMP
+
+[Volume]
+VolumeName=beammp-panel-images

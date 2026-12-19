@@ -1,0 +1,9 @@
+# Base SQLite et données persistantes du panneau (volume « app_data » du compose).
+# VolumeName fixe le nom réel : sans lui, Podman préfixe « systemd- ». Pour reprendre
+# les données d'une installation Compose existante, mettre ici son nom
+# (« beammp-web_app_data », à vérifier avec « docker volume ls »).
+[Unit]
+Description=Données du panneau BeamMP
+
+[Volume]
+VolumeName=beammp-panel-data
