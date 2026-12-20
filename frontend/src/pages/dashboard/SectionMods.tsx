@@ -7,11 +7,14 @@ import { useModUpload } from '../../hooks/useModUpload'
 import { Modal } from '../../components/ui/Modal'
 import { ErrorBanner } from '../../components/ui/ErrorBanner'
 import { ModCard } from '../../components/mods/ModCard'
+import { CartesFantomes } from '../../components/ui/CartesFantomes'
+import { useAttenteVisible } from '../../hooks/useAttenteVisible'
 
 export function SectionMods({ instanceId, mods, vehicles, onRefresh, loading, onNeedsRestart }: {
   instanceId: string; mods: Mod[]; vehicles: Mod[]; onRefresh: () => void; loading: boolean; onNeedsRestart: () => void
 }) {
   const { t } = useI18n()
+  const attenteVisible = useAttenteVisible(loading)
   const SORT_OPTIONS = getSortOptions(t)
   const [search, setSearch]        = useState('')
   const [activeFilter, setActive]  = useState<'all'|'active'|'inactive'>('all')
@@ -106,7 +109,7 @@ export function SectionMods({ instanceId, mods, vehicles, onRefresh, loading, on
         </button>
       </div>
 
-      {loading ? <p className="text-sm text-zinc-600">{t('loading')}</p> : (
+      {loading ? (attenteVisible && <CartesFantomes libelle={t('loading_mods')} />) : (
         <div className="space-y-8">
           {/* Véhicules zone */}
           <div ref={vehiclesRef}>

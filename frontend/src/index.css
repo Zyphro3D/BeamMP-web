@@ -262,3 +262,32 @@
 @media (prefers-reduced-motion: reduce) {
   .reglage-vise { transition: none; }
 }
+
+@utility bloc-fantome {
+  /* Placeholder de chargement : reflet continu, calé sur la fenêtre pour que tous les blocs
+     d'une grille brillent ensemble. Mouvement réduit : pulsation lente. */
+  border-radius: calc(var(--spacing) * 1.5);
+  background: linear-gradient(90deg,
+    color-mix(in oklab, currentColor 8%, transparent) 0%,
+    color-mix(in oklab, currentColor 16%, transparent) 50%,
+    color-mix(in oklab, currentColor 8%, transparent) 100%);
+  background-size: 200vw 100%;
+  background-attachment: fixed;
+  animation: fantome-reflet 1.5s linear infinite;
+}
+
+@keyframes fantome-reflet {
+  from { background-position: 0 0; }
+  to   { background-position: -200vw 0; }
+}
+
+@keyframes fantome-pulse {
+  50% { opacity: .55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bloc-fantome {
+    animation: fantome-pulse 2.5s ease-in-out infinite;
+    background: color-mix(in oklab, currentColor 12%, transparent);
+  }
+}
