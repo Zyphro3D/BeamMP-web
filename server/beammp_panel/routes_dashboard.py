@@ -24,7 +24,7 @@ from .db import db, dumps, now_iso
 from .discord import notify_map_change, notify_mod_upload, notify_restart, notify_update
 from .files import delete_file, ensure_dir, read_text, safe_basename, tail_lines, write_text
 from .logwatch import active_alerts
-from .modstate import (ALLOWED_CONFIG_KEYS, READONLY_CONFIG_KEYS, SECRET_CONFIG_KEYS, activate_map, format_toml_value, is_earth_map, level_of, map_levels, valid_map_id, read_config_entries,
+from .modstate import (ALLOWED_CONFIG_KEYS, READONLY_CONFIG_KEYS, SECRET_CONFIG_KEYS, activate_map, format_toml_value, is_earth_map, level_of, map_config_value, map_levels, valid_map_id, read_config_entries,
                        set_mod_active, set_toml_key)
 from .security import ApiError, limiter, require_admin, require_auth
 from .status import invalidate_cache
@@ -172,7 +172,7 @@ async def delete_mod(request: Request):
     mod = db().one("SELECT * FROM mods WHERE id = ? AND instance_id = ?", [mod_id, inst.id])
     if not mod:
         raise ApiError(404, "Not found")
-    if mod["is_official"]:
+    if mod["is_official"] and not library.is_game_map(mod):
         raise ApiError(403, "Cannot delete an official mod/map")
     if is_earth_map(mod):
         raise ApiError(403, "BeamNG.Earth ne se supprime pas d'ici : active une autre carte pour le ranger")
@@ -195,6 +195,9 @@ async def toggle_official(request: Request):
     require_admin(request)
     inst = instance_or_404(request.path_params["instanceId"])
     mod_id = int_param(request, "id")
+    row = db().one("SELECT filename FROM mods WHERE id = ? AND instance_id = ?", [mod_id, inst.id])
+    if row and library.is_game_map(row):
+        raise ApiError(400, "Une carte livrée avec le jeu reste officielle : supprime-la de la liste si elle ne sert plus")
     cur = db().run("UPDATE mods SET is_official = NOT is_official WHERE id = ? AND instance_id = ?", [mod_id, inst.id])
     if cur.rowcount == 0:
         raise ApiError(404, "Not found")
@@ -374,6 +377,29 @@ async def library_restore(request: Request):
 
 
 # ── Cartes ─────────────────────────────────────────────────────
+
+async def add_game_map(request: Request):
+    """Ajoute à la liste une carte livrée avec le jeu (aucun zip). Le nom de niveau est libre : la liste dépend de la
+    version de BeamNG, que le serveur ne connaît pas. L'interface en suggère, elle n'en impose pas."""
+    utilisateur = require_admin(request)
+    inst = instance_or_404(request.path_params["instanceId"])
+    level = (await json_body(request)).get("level")
+    if not isinstance(level, str) or not valid_map_id(level):
+        raise ApiError(400, "Niveau invalide")
+    level = map_config_value(level).split("/")[2]
+    if db().one("SELECT id FROM mods WHERE instance_id = ? AND type = 'map' AND lower(map_id) IN (?, ?)",
+                [inst.id, level.lower(), map_config_value(level).lower()]):
+        raise ApiError(409, f"La carte « {level} » est déjà dans la liste")
+    name = level.replace("_", " ").title().replace("Usa", "USA")
+    try:
+        cur = db().run("INSERT INTO mods (instance_id, name, type, filename, active, map_id, is_official, created_at) "
+                       "VALUES (?, ?, 'map', ?, 0, ?, 1, ?)",
+                       [inst.id, name, library.GAME_MAP_PREFIX + level, level, now_iso()])
+    except sqlite3.IntegrityError:
+        raise ApiError(409, f"La carte « {level} » est déjà dans la liste")
+    audit.ecrire(request, utilisateur, "carte_jeu_ajoutee", name, inst.id, {"niveau": level})
+    return ok(db().one("SELECT * FROM mods WHERE id = ?", [cur.lastrowid]))
+
 
 async def maps_activate(request: Request):
     require_admin(request)
@@ -575,6 +601,7 @@ routes = [
     Route("/api/i/{instanceId}/mods/{id}/official", toggle_official, methods=["PATCH"]),
     Route("/api/i/{instanceId}/mods/{id}/description", patch_description, methods=["PATCH"]),
     Route("/api/i/{instanceId}/mods/{id}/image", upload_image, methods=["POST"]),
+    Route("/api/i/{instanceId}/maps/game", add_game_map, methods=["POST"]),
     Route("/api/i/{instanceId}/maps/activate", maps_activate, methods=["POST"]),
     Route("/api/i/{instanceId}/config", get_config, methods=["GET"]),
     Route("/api/i/{instanceId}/config", patch_config, methods=["PATCH"]),

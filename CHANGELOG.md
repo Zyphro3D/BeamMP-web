@@ -8,6 +8,9 @@ dernière entrée de ce fichier.
 
 ### Ajouté
 
+- Cartes : bouton « Carte du jeu » pour mettre sur un serveur une carte livrée avec BeamNG
+  (West Coast USA, Utah, Italy…), sans fichier à envoyer. Le champ suggère les cartes connues et
+  accepte n'importe quel autre nom de niveau. (#5078)
 - Installation : le moteur de conteneurs se choisit au lancement — `--docker`, `--podman` ou
   `--portainer`. Sans l'un de ces mots, `install.sh` reprend le moteur de l'installation déjà en
   place (une mise à jour ne change jamais de moteur) et, s'il n'y en a pas, il pose la question.

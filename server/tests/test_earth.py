@@ -442,3 +442,18 @@ def test_tiles_refused(admin, env, osm, path, code):
 def test_tiles_need_an_admin(client, osm):
     assert client.get("/api/earth/tiles/5/16/11.png").status_code == 401
     assert osm == []
+
+
+def test_version_relue_meme_taille_et_meme_date(env):
+    """Une version remplacée par une autre de même taille et de même date ne doit pas garder l'ancien numéro."""
+    import os
+    from pathlib import Path
+    from beammp_panel import config as C, earth_release
+    path = Path(earth_release.mod_path(C.config.instances[0]))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    for version in ("1.10.0-beta.fr.1", "1.10.0-beta.fr.2"):
+        tmp = path.with_suffix(".tmp")
+        tmp.write_bytes(mod_zip(version))
+        os.utime(tmp, ns=(10**18, 10**18))
+        os.replace(tmp, path)
+        assert earth_release.installed_version(C.config.instances[0]) == version

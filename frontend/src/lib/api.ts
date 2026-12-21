@@ -135,6 +135,8 @@ export const api = {
 
   // Per-instance — Maps
   // La carte est désignée par son id ; le niveau est lu dans son zip par le serveur. `level` : choix pour un pack.
+  addGameMap: (instanceId: string, level: string) =>
+    request<Mod>(`${i(instanceId)}/maps/game`, { method: 'POST', body: JSON.stringify({ level }) }),
   activateMap: (instanceId: string, mod_id: number, level?: string) =>
     request<{ activated: string }>(`${i(instanceId)}/maps/activate`, {
       method: 'POST',

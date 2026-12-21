@@ -8,6 +8,14 @@ import { Modal } from '../../components/ui/Modal'
 import { ErrorBanner } from '../../components/ui/ErrorBanner'
 import { MapCard } from '../../components/mods/MapCard'
 
+// Suggestions du champ « carte du jeu », pas une limite : toute autre carte se tape à la main.
+// Source : doc BeamMP (server-maintenance), plus glow_city relevée dans le jeu installé le 21/12/2026.
+const GAME_LEVELS = [
+  'automation_test_track', 'derby', 'driver_training', 'east_coast_usa', 'glow_city', 'gridmap_v2', 'hirochi_raceway',
+  'industrial', 'italy', 'johnson_valley', 'jungle_rock_island', 'small_island', 'smallgrid', 'snowy_mountain', 'utah',
+  'west_coast_usa',
+]
+
 export function SectionMaps({ instanceId, maps, onRefresh, loading, onNeedsRestart }: { instanceId: string; maps: Mod[]; onRefresh: () => void; loading: boolean; onNeedsRestart: () => void }) {
   const { t } = useI18n()
   const SORT_OPTIONS = getSortOptions(t)
@@ -16,6 +24,19 @@ export function SectionMaps({ instanceId, maps, onRefresh, loading, onNeedsResta
   const [activating, setActivating] = useState<number | null>(null)
   const [activateError, setActivateError] = useState('')
   const [showUpload, setShowUpload] = useState(false)
+
+  const [showGameMap, setShowGameMap] = useState(false)
+  const [gameLevel, setGameLevel] = useState('')
+  const [gameBusy, setGameBusy] = useState(false)
+  const [gameError, setGameError] = useState('')
+
+  const addGameMap = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setGameBusy(true); setGameError('')
+    try { await api.addGameMap(instanceId, gameLevel.trim()); setShowGameMap(false); setGameLevel(''); onRefresh() }
+    catch (err: unknown) { setGameError(err instanceof Error ? err.message : t('error')) }
+    finally { setGameBusy(false) }
+  }
 
   const { uploading, error: upError, upload } = useModUpload(instanceId, () => {
     setShowUpload(false)
@@ -88,8 +109,8 @@ export function SectionMaps({ instanceId, maps, onRefresh, loading, onNeedsResta
   return (
     <div className="space-y-4">
       {activateError && <ErrorBanner message={activateError} onDismiss={() => setActivateError('')} />}
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1 max-w-xs">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative flex-1 min-w-[10rem] max-w-xs">
           <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-600" />
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t('search')} className="input pl-8 text-xs" />
         </div>
@@ -98,6 +119,7 @@ export function SectionMaps({ instanceId, maps, onRefresh, loading, onNeedsResta
           {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
 
+        <button onClick={() => { setGameError(''); setShowGameMap(true) }} className="btn-ghost text-xs"><Map size={13} />{t('game_map_add')}</button>
         <button onClick={() => setShowUpload(true)} className="btn-accent text-xs"><Upload size={13} />{t('add')}</button>
       </div>
 
@@ -154,6 +176,24 @@ export function SectionMaps({ instanceId, maps, onRefresh, loading, onNeedsResta
               ))}
             </div>
           </div>
+        </Modal>
+      )}
+
+      {showGameMap && (
+        <Modal title={t('game_map_add')} onClose={() => setShowGameMap(false)}>
+          <form onSubmit={addGameMap} className="space-y-3">
+            {gameError && <p role="alert" className="text-xs text-accent">{gameError}</p>}
+            <div className="space-y-1">
+              <label htmlFor="game-level" className="inline-block text-xs text-zinc-400">{t('game_map_label')}</label>
+              <input id="game-level" list="game-levels" value={gameLevel} onChange={e => setGameLevel(e.target.value)} required autoComplete="off"
+                aria-describedby="game-level-hint" className="input font-mono text-xs" placeholder="west_coast_usa" />
+              <datalist id="game-levels">
+                {GAME_LEVELS.filter(l => !maps.some(m => m.map_id?.toLowerCase() === l)).map(l => <option key={l} value={l} />)}
+              </datalist>
+              <p id="game-level-hint" className="text-[11px] text-zinc-500">{t('game_map_hint')}</p>
+            </div>
+            <button type="submit" disabled={gameBusy || !gameLevel.trim()} className="btn-accent w-full justify-center">{t('add')}</button>
+          </form>
         </Modal>
       )}
 

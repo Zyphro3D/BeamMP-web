@@ -37,6 +37,8 @@ export function MapCard({ instanceId, map, activating, onActivate, onDelete, onT
     }
   }
 
+  const gameMap = map.filename.startsWith('__official__:')
+
   return (
     <>
       <div className={`card overflow-hidden relative ${map.active ? 'ring-1 ring-accent' : ''} ${map.is_official ? 'ring-1 ring-gold/40' : ''}`}>
@@ -88,14 +90,14 @@ export function MapCard({ instanceId, map, activating, onActivate, onDelete, onT
               <Pencil size={14} />
             </button>
             {/* Toggle official */}
-            <button onClick={() => onToggleOfficial(map)}
+            {!gameMap && <button onClick={() => onToggleOfficial(map)}
               className={`cible grid place-items-center p-1.5 rounded-lg transition-colors ${map.is_official ? 'text-gold bg-gold-dim hover:bg-gold/20' : 'text-zinc-500 hover:text-gold hover:bg-gold-dim'}`}
               title={map.is_official ? t('unmark_official') : t('mark_official')} aria-label={map.is_official ? t('unmark_official') : t('mark_official')}>
               <Shield size={14} />
-            </button>
+            </button>}
             <div className="flex-1" />
-            {/* Delete (hidden for official) */}
-            {!map.is_official && (
+            {/* Delete (hidden for official, sauf carte du jeu : elle n'a pas de fichier) */}
+            {(!map.is_official || gameMap) && (
               <button onClick={() => onDelete(map)}
                 className="cible grid place-items-center p-1.5 text-zinc-500 hover:text-accent hover:bg-accent/10 rounded-lg transition-colors"
                 title={t('delete')} aria-label={t('delete')}>

@@ -38,7 +38,7 @@ _VERSION_RE = re.compile(r"""return\s*['"]([0-9A-Za-z.+\-]{1,64})['"]""")
 
 _lock = threading.Lock()
 _cache: dict[str, tuple[float, dict[str, Any]]] = {}
-_installed_cache: dict[str, tuple[tuple[int, float], str | None]] = {}
+_installed_cache: dict[str, tuple[tuple[int, int, int], str | None]] = {}
 
 
 def mod_path(inst: InstanceConfig) -> str:
@@ -70,7 +70,8 @@ def installed_version(inst: InstanceConfig) -> str | None:
         st = os.stat(path)
     except OSError:
         return None
-    key = (st.st_size, st.st_mtime)
+    # L'inode aussi : deux versions de même taille posées dans le même battement d'horloge ont la même date.
+    key = (st.st_ino, st.st_size, st.st_mtime_ns)
     hit = _installed_cache.get(path)
     if not hit or hit[0] != key:
         hit = (key, version_in_mod(path))

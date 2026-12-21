@@ -29,9 +29,16 @@ INACTIVE_DIRS = {"map": "inactive_map", "mod": "inactive_mod", "vehicle": "inact
 EXTENSIONS = (".zip", ".pak")
 
 
+# Carte livrée avec le jeu : les joueurs l'ont déjà, il n'y a aucun zip à ranger ni à envoyer.
+GAME_MAP_PREFIX = "__official__:"
+
+
+def is_game_map(mod: dict[str, Any]) -> bool:
+    return (mod.get("filename") or "").startswith(GAME_MAP_PREFIX)
+
+
 def has_file(mod: dict[str, Any]) -> bool:
-    filename = mod.get("filename") or ""
-    return not mod.get("is_official") and bool(filename) and not filename.startswith("__official__:")
+    return not mod.get("is_official") and bool(mod.get("filename")) and not is_game_map(mod)
 
 
 def enabled() -> bool:
