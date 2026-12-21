@@ -49,9 +49,11 @@ services:
       - ./servers:/beammp/servers
       # Bibliothèque de mods : un exemplaire de chaque zip, lié dans Client/ des serveurs où il est actif.
       - ./bibliotheque:/beammp/bibliotheque
-    restart: unless-stopped
+    # CONTAINER_RESTART : posé dans .env par install.sh sous Podman, vide sous Docker
+    restart: ${CONTAINER_RESTART:-unless-stopped}
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/api/info', timeout=5)"]
+      # CMD-SHELL : l'API de Podman redécoupe une liste CMD à chaque espace
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/api/info', timeout=5)\""]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -77,9 +79,10 @@ services:
       context: .
       dockerfile: Dockerfile
     profiles: ["jeu"]
-    entrypoint: []
+    # Remplace celui de l'image, en clair : Podman ignore « entrypoint: [] » et lancerait le script
+    # du panel, qui change d'utilisateur et échoue sans privilège
+    entrypoint: ["python", "-m", "beammp_panel.runner"]
     init: true
-    command: ["python", "-m", "beammp_panel.runner"]
     network_mode: host
     user: "1000:1000"
     cap_drop: [ALL]
@@ -97,7 +100,8 @@ services:
       - ./servers:/beammp/servers
       # Au même chemin que dans le panel : BeamMP-Server suit les liens de Client/ vers ce dossier.
       - ./bibliotheque:/beammp/bibliotheque:ro
-    restart: unless-stopped
+    # CONTAINER_RESTART : posé dans .env par install.sh sous Podman, vide sous Docker
+    restart: ${CONTAINER_RESTART:-unless-stopped}
     # Laisse aux serveurs le temps de s'arrêter proprement (le superviseur les arrête un par un)
     stop_grace_period: 40s
 

@@ -246,3 +246,19 @@ def test_compose_jeu_service_is_unprivileged():
         assert needed in block, needed
     code = re.sub(r"(?m)#.*$", "", text)
     assert "docker.sock" not in code and "env_file" not in block and "privileged" not in block
+
+
+def test_compose_understood_by_podman():
+    """Mesuré sous Podman 5.4 : « entrypoint: [] » ignoré, liste CMD redécoupée à chaque espace."""
+    text = (ROOT / "docker-compose.yml").read_text()
+    code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    assert "entrypoint: []" not in code
+    assert '["CMD",' not in code
+    assert code.count("restart: ${CONTAINER_RESTART:-unless-stopped}") == 2
+
+
+def test_install_sh_uses_only_the_chosen_engine():
+    """Aucun appel à docker écrit en dur hors de son installation et du choix du moteur."""
+    text = (ROOT / "install.sh").read_text()
+    assert "$(docker network" not in text
+    assert "pkg_install podman-compose" not in text

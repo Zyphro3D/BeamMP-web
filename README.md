@@ -119,9 +119,9 @@ Testé sur Windows 10 (compte utilisateur sans droits d'administrateur).
 
 ## Prérequis (Linux, conteneurs)
 
-- **Docker** (Engine 24+ et Compose v2) **ou Podman** (4.4+, avec
-  `podman compose` ou `podman-compose`) : `install.sh` propose d'installer
-  celui que vous choisissez s'il manque
+- **Docker** (Engine 24+ et Compose v2) **ou Podman** (4.7+, avec Docker
+  Compose v2, l'outil seul, sans Docker ; `podman-compose` n'est pas pris en
+  charge) : `install.sh` propose d'installer ce qui manque
 - systemd, accès root (`sudo`)
 - Le serveur BeamMP sur la même machine : `install.sh` l'installe s'il n'y
   en a pas
@@ -135,7 +135,7 @@ Donnez-le au lancement : `--docker`, `--podman` ou `--portainer`.
 | Mot | Ce que fait le script |
 |---|---|
 | `--docker` | Installe Docker s'il manque, construit et démarre la pile |
-| `--podman` | Installe Podman s'il manque, construit et démarre la pile, sans démon et sans privilège |
+| `--podman` | Installe Podman s'il manque, construit et démarre la pile, sans démon |
 | `--portainer` | **N'installe et ne démarre rien** : prépare les fichiers, puis vous déployez la pile depuis Portainer (ou toute autre interface posée sur Docker ou Podman) |
 
 Sans aucun de ces mots, le script **reprend le moteur de l'installation déjà

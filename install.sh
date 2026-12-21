@@ -247,17 +247,38 @@ command -v systemctl >/dev/null && [ -d /run/systemd/system ] || die "systemd es
 # l'installation DÉJÀ EN PLACE (une mise à jour ne doit jamais changer de moteur ni poser de
 # question), puis la question, et en dernier ce qui est présent sur la machine.
 
-# Nom de la commande compose du moteur, ou rien s'il n'en a pas. Podman expose « podman compose »
-# (qui délègue à podman-compose ou à docker-compose) ; les versions plus anciennes n'ont que
-# « podman-compose ».
+# Nom de la commande compose du moteur, ou rien s'il n'en a pas. « podman compose » délègue à un
+# programme externe : seul Docker Compose v2 convient. podman-compose est refusé (mesuré sur la
+# 1.3.0 de Debian 13, 21/12/2026) : il n'accepte pas le fichier override vide, continue après une
+# construction ratée, et garde l'ancien conteneur quand seule l'image a changé — une mise à jour
+# passerait pour réussie en laissant l'ancien panneau en place.
+export PODMAN_COMPOSE_WARNING_LOGS=false
 compose_cmd_for() {
     case "$1" in
         docker) docker compose version >/dev/null 2>&1 && printf 'docker compose' ;;
         podman)
-            if podman compose version >/dev/null 2>&1; then printf 'podman compose'
-            elif command -v podman-compose >/dev/null 2>&1; then printf 'podman-compose'
-            fi ;;
+            podman compose version 2>/dev/null | grep -qiE 'docker compose version v?([2-9]|[1-9][0-9])\.' \
+                && printf 'podman compose' ;;
     esac
+    return 0
+}
+
+# Docker Compose v2 seul, sans Docker : paquet « docker-compose » (Debian 13, Fedora) ou
+# « docker-compose-v2 » (Ubuntu). La v1 des distributions plus anciennes est écartée. Sans les
+# paquets recommandés, qui amèneraient la commande docker sur une machine voulue sans Docker.
+install_compose_v2() {
+    local p v
+    if command -v apt-get >/dev/null; then
+        apt-get update -qq
+        for p in docker-compose docker-compose-v2; do
+            v="$(LC_ALL=C apt-cache policy "$p" 2>/dev/null | awk '/Candidate:/{print $2}')"
+            case "$v" in ""|"(none)"|1.*) continue ;; esac
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "$p" >/dev/null && return 0
+        done
+    elif command -v dnf >/dev/null; then
+        dnf install -y -q --setopt=install_weak_deps=False docker-compose >/dev/null && return 0
+    fi
+    return 1
 }
 
 # Ce moteur porte-t-il déjà cette installation ? Le panneau n'a pas de nom de conteneur fixe :
@@ -280,7 +301,7 @@ elif engine_has_panel podman; then
 elif [ "$YES" -eq 0 ] && [ -r /dev/tty ]; then
     printf '\nAvec quoi faire tourner le panneau ?\n' > /dev/tty
     printf '  1) Docker      (le plus répandu, installé au besoin)\n' > /dev/tty
-    printf '  2) Podman      (sans démon, conteneurs sans privilège)\n' > /dev/tty
+    printf '  2) Podman      (sans démon, installé au besoin)\n' > /dev/tty
     printf '  3) Portainer   (vous lancez la pile vous-même : rien ne sera installé)\n' > /dev/tty
     printf 'Votre choix [1] : ' > /dev/tty
     read -r _choix < /dev/tty || _choix=""
@@ -322,10 +343,12 @@ fi
 COMPOSE="$(compose_cmd_for "$ENGINE")"
 if [ -z "$COMPOSE" ]; then
     warn "$CTR est là, mais sa commande « compose » manque."
-    if [ "$ENGINE" = podman ] && ask_yes "Installer podman-compose maintenant ?"; then
-        pkg_install podman-compose
+    if [ "$ENGINE" = podman ] && ask_yes "Installer Docker Compose v2 maintenant (l'outil seul, sans Docker) ?"; then
+        install_compose_v2 || true
         COMPOSE="$(compose_cmd_for podman)"
     fi
+    [ "$ENGINE" != podman ] || [ -n "$COMPOSE" ] || \
+        die "« podman compose » avec Docker Compose v2 est nécessaire (Podman 4.7 ou plus ; podman-compose ne convient pas) : https://docs.docker.com/compose/install/standalone/ puis relancez ce script."
     [ -n "$COMPOSE" ] || die "« $CTR compose » est nécessaire et reste introuvable."
 fi
 
@@ -344,6 +367,16 @@ if [ "$ENGINE" = podman ]; then
         die "L'API de Podman n'écoute pas sur /run/podman/podman.sock (systemctl enable --now podman.socket) : la construction en a besoin."
     fi
     ok "API Podman présente (/run/podman/podman.sock)"
+    # Sans démon, rien ne relance les conteneurs au démarrage de la machine : c'est ce service, et il
+    # ne reprend que ceux en « restart: always » (voir CONTAINER_RESTART plus bas).
+    [ "$PORTAINER_ONLY" -eq 1 ] || systemctl enable podman-restart.service >/dev/null 2>&1 || \
+        warn "podman-restart.service introuvable : le panneau ne reviendra pas seul après un redémarrage de la machine."
+    # Conteneur LXC non privilégié (Proxmox) : Podman y range le réseau des conteneurs dans
+    # /run/user/0, effacé à la fermeture de la session root. La mise à jour suivante échouait alors,
+    # retour arrière compris (« open container netns », mesuré le 21/12/2026). On garde ce dossier.
+    if [ "$PORTAINER_ONLY" -eq 0 ] && ! grep -q 4294967295 /proc/self/uid_map; then
+        loginctl enable-linger root || warn "loginctl enable-linger root a échoué : les mises à jour du panneau risquent d'échouer dans ce conteneur LXC."
+    fi
 fi
 ok "$CTR $($CTR version --format '{{.Server.Version}}' 2>/dev/null || $CTR --version) — compose : $COMPOSE"
 
@@ -721,6 +754,9 @@ if [ "$PORTAINER_ONLY" -eq 1 ]; then
     exit 0
 fi
 
+# Relance au démarrage de la machine : podman-restart.service ne reprend que « always »
+[ "$ENGINE" != podman ] || [ -n "$(env_get CONTAINER_RESTART)" ] || env_set CONTAINER_RESTART always
+
 status build "Construction de $VERSION"
 say "Construction (premier lancement : quelques minutes)"
 BUILD=(app); [ "$JEU" -eq 1 ] && BUILD+=(jeu)
@@ -736,8 +772,11 @@ fi
 docker_gw() {   # passerelle du réseau Docker du panel : joignable par lui, pas depuis le réseau local
     local project gw
     project="$($COMPOSE config --format json | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["name"])')"
-    gw="$(docker network inspect -f '{{(index .IPAM.Config 0).Gateway}}' "${project}_default" 2>/dev/null || true)"
-    printf '%s' "$gw" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' || die "Passerelle du réseau Docker introuvable (${project}_default)"
+    # Podman ne range pas la passerelle au même endroit que Docker
+    local champ='{{(index .IPAM.Config 0).Gateway}}'
+    [ "$ENGINE" != podman ] || champ='{{(index .Subnets 0).Gateway}}'
+    gw="$($CTR network inspect -f "$champ" "${project}_default" 2>/dev/null || true)"
+    printf '%s' "$gw" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' || die "Passerelle du réseau du panneau introuvable (${project}_default)"
     printf '%s' "$gw"
 }
 if [ "$JEU" -eq 1 ]; then
