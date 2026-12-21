@@ -135,17 +135,6 @@
   @apply badge bg-zinc-500/15 text-zinc-600 dark:text-zinc-400;
 }
 
-@utility nav-item {
-  /* Sidebar nav item */
-  @apply flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors
-           text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100
-           dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-white/5
-           cursor-pointer;
-  &.active {
-    @apply bg-accent/15 text-accent;
-  }
-}
-
 @utility toggle {
   /* Interrupteur : le dessin reste fin, mais la zone cliquable est étendue à 36 px (44 au doigt)
      par un calque invisible — sinon la cible est trop petite (charte §5). */
