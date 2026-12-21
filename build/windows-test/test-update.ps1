@@ -8,7 +8,8 @@ $srv = Join-Path $env:USERPROFILE 'BeamMP-Server'
 $data = Join-Path $env:APPDATA 'BeamMP Panel'
 function OK($m) { Write-Output "OK      $m" }
 function KO($m) { Write-Output "ERREUR  $m" }
-function Port { try { (Get-Content (Join-Path $data 'settings.json') -Raw | ConvertFrom-Json).port } catch { 3000 } }
+# settings.json peut exister sans « port » (le panel ne l'écrit que s'il n'est pas sur 3000)
+function Port { $p = $null; try { $p = (Get-Content (Join-Path $data 'settings.json') -Raw | ConvertFrom-Json).port } catch {}; if ($p) { $p } else { 3000 } }
 function Api($method, $path, $body, $session) {
   $p = @{ Method = $method; Uri = ("http://127.0.0.1:{0}{1}" -f (Port), $path); UseBasicParsing = $true; TimeoutSec = 60 }
   if ($body) { $p.Body = ($body | ConvertTo-Json); $p.ContentType = 'application/json' }

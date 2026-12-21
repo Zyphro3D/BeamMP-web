@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import os
 import sqlite3
 import zipfile
 from pathlib import Path
+
+import pytest
 
 from beammp_panel import backup
 from beammp_panel import config as C
@@ -97,3 +100,28 @@ def test_tout_est_reserve_au_super_admin(client, admin):
     for chemin_api in ("/api/admin/backups",):
         assert client.get(chemin_api).status_code == 401
     assert client.post("/api/admin/backups").status_code == 401
+
+
+@pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lit les fichiers ouverts dans /proc")
+def test_aucun_fichier_efface_encore_ouvert(admin, monkeypatch):
+    """Windows refuse d'effacer un fichier ouvert : la sauvegarde y rendait une erreur 500 (essai du 21/12/2026).
+    Linux laisse faire, donc on regarde ici ce qui est ouvert au moment d'effacer."""
+    fautifs = []
+    vrai = os.remove
+
+    def remove(chemin):
+        ouverts = set()
+        for fd in os.listdir("/proc/self/fd"):
+            try:
+                ouverts.add(os.readlink(f"/proc/self/fd/{fd}"))
+            except OSError:
+                pass
+        if os.path.realpath(chemin) in ouverts:
+            fautifs.append(os.path.basename(chemin))
+        vrai(chemin)
+
+    monkeypatch.setattr(os, "remove", remove)
+    nom = backup.creer()["name"]
+    assert backup.verifier(nom)["ok"]
+    backup.restaurer(nom)
+    assert fautifs == []

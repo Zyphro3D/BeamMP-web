@@ -19,6 +19,7 @@ import os
 import shutil
 import sqlite3
 import zipfile
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -67,7 +68,8 @@ def creer(etiquette: str = "") -> dict[str, Any]:
     base_copie = os.path.join(dossier(), f".base-{_horodatage()}.db")
     try:
         # Copie cohérente d'une base en service (API sauvegarde de SQLite).
-        with sqlite3.connect(base_copie) as sortie:
+        # `closing` : « with connect() » ne ferme pas la base, et Windows refuse d'effacer un fichier ouvert.
+        with closing(sqlite3.connect(base_copie)) as sortie:
             db()._conn.backup(sortie)
         with zipfile.ZipFile(provisoire, "w", zipfile.ZIP_DEFLATED) as zf:
             zf.write(base_copie, NOM_BASE)
@@ -127,7 +129,7 @@ def verifier(nom: str) -> dict[str, Any]:
             with zf.open(NOM_BASE) as source, open(temporaire, "wb") as sortie:
                 shutil.copyfileobj(source, sortie)
         try:
-            with sqlite3.connect(temporaire) as cx:
+            with closing(sqlite3.connect(temporaire)) as cx:
                 tables = {r[0] for r in cx.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
                 manquantes = [t for t in TABLES_ATTENDUES if t not in tables]
                 if manquantes:
