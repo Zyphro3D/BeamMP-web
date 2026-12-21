@@ -4,10 +4,26 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/).
 `X-BeamMP-Panel-Version` (header HTTP sur chaque réponse API) reflète la
 dernière entrée de ce fichier.
 
-## [Non publié]
+## [3.6.0] — 2026-12-21
+
+### À lire avant la mise à jour
+
+- Il n'y a plus que deux rôles : super-admin (machine, ports, comptes) et admin (jeu, mods, joueurs).
+  **Un compte « modérateur » devient admin** et gagne donc des droits : vérifiez vos comptes avant de
+  mettre à jour, et supprimez ceux qui ne doivent pas en avoir. Chaque compte changé est nommé dans le
+  journal du panneau.
+- Le formulaire public « demander un compte » disparaît : un super-admin crée les comptes.
 
 ### Ajouté
 
+- Modération en jeu : l'écran Console montre le chat, parle aux joueurs, expulse un joueur ou le
+  bloque. Un joueur bloqué est refusé à la connexion et voit la raison. Un super-admin pose le greffon
+  ZyphroConsole depuis cet écran ; il se charge au redémarrage du serveur de jeu.
+- Nouveaux écrans : vue d'ensemble des serveurs, journaux du panneau et du jeu avec filtres, fiche
+  joueur, journal des actions des administrateurs, sauvegarde et restauration.
+- Recherche Ctrl+K : elle trouve aussi les réglages, par leur nom.
+- Premier démarrage sans fichier `.env` : le panneau crée sa clé de session et un compte « admin » avec
+  un mot de passe tiré au sort. Un `.env` déjà en place garde la priorité.
 - Cartes : bouton « Carte du jeu » pour mettre sur un serveur une carte livrée avec BeamNG
   (West Coast USA, Utah, Italy…), sans fichier à envoyer. Le champ suggère les cartes connues et
   accepte n'importe quel autre nom de niveau. (#5078)
@@ -22,6 +38,19 @@ dernière entrée de ce fichier.
   script s'arrête en indiquant la pile à déployer depuis Portainer — deux outils qui pilotent les
   mêmes conteneurs se gêneraient. Le mot est refusé avec `--from-panel` : le bouton de mise à jour
   du panneau attend une pile réellement déployée.
+
+### Modifié
+
+- Interface refaite : nouvelle charte, pleine largeur, menu commun à tous les écrans, boutons plus
+  grands sur téléphone.
+- Réglages : noms en clair, réglages avancés repliés, et ce que le panneau ne peut pas changer est
+  affiché en lecture seule.
+- Les 8 langues sont complètes.
+
+### Corrigé
+
+- BeamNG.Earth : le numéro de version affiché suit toujours le fichier installé.
+- Écran Serveurs : plus de page blanche quand la réponse du serveur est incomplète.
 
 ## [3.5.2] — 2026-12-01
 
