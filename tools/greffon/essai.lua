@@ -44,9 +44,10 @@ local function encoder(v)
   end
   if t ~= 'table' then error('type non encodable : ' .. t) end
   -- Tableau si les clés sont 1..n, objet sinon (comme l'encodeur de BeamMP).
+  -- Table vide : « {} », vu sur un vrai serveur 3.9.4 le 21/12/2026.
   local n = 0
   for _ in pairs(v) do n = n + 1 end
-  if n == #v then
+  if n > 0 and n == #v then
     local morceaux = {}
     for i = 1, #v do morceaux[i] = encoder(v[i]) end
     return '[' .. table.concat(morceaux, ',') .. ']'
@@ -172,7 +173,10 @@ MP = {
     journal.reglages[#journal.reglages + 1] =
       { cle = cle, valeur = valeur, type = math.type(valeur) or type(valeur) }
   end,
-  RegisterEvent = function(evenement, fonction) journal.inscrits[evenement] = fonction end,
+  -- BeamMP reçoit le NOM de la fonction et la cherche à l'appel : un nom mal écrit doit se voir ici.
+  RegisterEvent = function(evenement, fonction)
+    journal.inscrits[evenement] = function(...) return _G[fonction](...) end
+  end,
   CreateEventTimer = function(evenement, ms) journal.minuteur = { evenement = evenement, ms = ms } end,
 }
 
