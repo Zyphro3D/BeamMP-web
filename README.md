@@ -8,7 +8,7 @@ Gestion des mods, cartes, configuration, logs et joueurs.
 | Système | Installation |
 |---|---|
 | **Windows** | **Appli prête à l'emploi** : un zip à décompresser, un double-clic, un assistant. Le panel installe, démarre et surveille BeamMP-Server lui-même, et se met à jour en un clic. → [Windows](#windows-appli-prête-à-lemploi) |
-| **Linux** | **Docker** (un conteneur, à côté de BeamMP-Server géré par systemd). → [Installation](#installation) |
+| **Linux** | **Docker ou Podman** (un conteneur, à côté de BeamMP-Server géré par systemd). → [Installation](#installation) |
 
 > **v3 = moteur Python + SQLite** (branche `main`). Même interface et
 > même API que la v2, sans PostgreSQL ni Node.js à l'exécution. L'ancien
@@ -60,7 +60,7 @@ Gestion des mods, cartes, configuration, logs et joueurs.
 
 1. [Fonctionnalités](#fonctionnalités)
 1. [Windows (appli prête à l'emploi)](#windows-appli-prête-à-lemploi)
-2. [Prérequis (Linux, Docker)](#prérequis-linux-docker)
+2. [Prérequis (Linux, conteneurs)](#prérequis-linux-conteneurs)
 3. [Installation](#installation)
 4. [Configuration `.env`](#configuration-env)
 5. [Démarrage](#démarrage)
@@ -117,15 +117,34 @@ Testé sur Windows 10 (compte utilisateur sans droits d'administrateur).
 
 ---
 
-## Prérequis (Linux, Docker)
+## Prérequis (Linux, conteneurs)
 
-- **Docker Engine 24+** et **Docker Compose v2** (Docker CE, dépôt officiel
-  `get.docker.com`) : `install.sh` propose de l'installer s'il manque
+- **Docker** (Engine 24+ et Compose v2) **ou Podman** (4.4+, avec
+  `podman compose` ou `podman-compose`) : `install.sh` propose d'installer
+  celui que vous choisissez s'il manque
 - systemd, accès root (`sudo`)
 - Le serveur BeamMP sur la même machine : `install.sh` l'installe s'il n'y
   en a pas
-- Linux sans Docker n'est pas pris en charge : sous Linux, le panel tourne en
-  conteneur ; sous Windows, utilisez l'appli ci-dessus.
+- Linux sans conteneurs n'est pas pris en charge : sous Linux, le panneau
+  tourne en conteneur ; sous Windows, utilisez l'appli ci-dessus.
+
+### Choisir le moteur
+
+Donnez-le au lancement : `--docker`, `--podman` ou `--portainer`.
+
+| Mot | Ce que fait le script |
+|---|---|
+| `--docker` | Installe Docker s'il manque, construit et démarre la pile |
+| `--podman` | Installe Podman s'il manque, construit et démarre la pile, sans démon et sans privilège |
+| `--portainer` | **N'installe et ne démarre rien** : prépare les fichiers, puis vous déployez la pile depuis Portainer (ou toute autre interface posée sur Docker ou Podman) |
+
+Sans aucun de ces mots, le script **reprend le moteur de l'installation déjà
+en place** — une mise à jour ne change jamais de moteur — et, s'il n'y en a
+pas, il pose la question. Avec `--yes` (ou en mise à jour lancée par le
+panneau), il ne pose rien et prend ce qui est présent.
+
+Les unités systemd de `quadlet/` sont l'autre façon de faire tourner la pile
+sous Podman, sans compose : voir [quadlet/README.md](quadlet/README.md).
 
 ---
 
@@ -157,7 +176,8 @@ Le script fait tout ce qui est décrit plus bas à la main :
 Options : `--dir DOSSIER` (défaut `/opt/beammp-panel`), `--server-dir DOSSIER`
 (défaut `DOSSIER/beammp-server`), `--auth-key CLÉ` (clé du serveur sur
 [accounts.beammp.com/app/keymaster](https://accounts.beammp.com/app/keymaster)), `--version vX.Y.Z`,
-`--yes` (installe Docker sans poser la question).
+`--yes` (n'installe rien à la question près : prend le moteur présent),
+`--docker` / `--podman` / `--portainer` (voir [Choisir le moteur](#choisir-le-moteur)).
 
 Sans clé AuthKey, le panel fonctionne mais BeamMP-Server attend sa clé :
 relancez-le avec `--auth-key VOTRE_CLÉ` (`sudo bash beammp-install.sh --auth-key VOTRE_CLÉ`).

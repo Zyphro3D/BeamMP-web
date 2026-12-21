@@ -16,6 +16,9 @@
 # ses services BeamMP et l'unité de l'agent ne sont pas modifiés ; le code de l'agent est
 # remplacé par celui de la nouvelle version.
 #
+# Moteur de conteneurs : --docker, --podman ou --portainer. Sans l'un de ces mots, le script
+# reprend le moteur de l'installation déjà en place, et sinon il pose la question.
+#
 # Options : --dir DOSSIER         dossier d'installation (défaut : /opt/beammp-panel)
 #           --server-dir DOSSIER  dossier de BeamMP-Server (défaut : DOSSIER/beammp-server)
 #           --auth-key CLÉ        clé AuthKey du serveur (https://accounts.beammp.com/app/keymaster)
@@ -41,6 +44,11 @@ VERSION=""
 BASE=""
 YES=0
 FROM_PANEL=0
+ENGINE_OPT=""        # --docker, --podman ou --portainer ; vide = on déduit puis on demande
+ENGINE=""            # moteur retenu : docker ou podman
+CTR=""               # commande du moteur
+COMPOSE=""           # commande compose du moteur
+PORTAINER_ONLY=0
 UNIT="beammp-panel-update"
 SERVER_UNIT="beammp.service"
 AGENT_UNIT="beammp-agent.service"
@@ -67,6 +75,9 @@ while [ $# -gt 0 ]; do
         --version)    VERSION="${2:?--version attend vX.Y.Z}"; shift 2 ;;
         --base)       BASE="${2:?--base attend une adresse}"; shift 2 ;;
         --yes|-y)     YES=1; shift ;;
+        --docker)     ENGINE_OPT=docker; shift ;;
+        --podman)     ENGINE_OPT=podman; shift ;;
+        --portainer)  ENGINE_OPT=portainer; shift ;;
         --from-panel) FROM_PANEL=1; YES=1; shift ;;
         -h|--help)    sed -n '2,26p' "${BEAMMP_PANEL_SELF:-$0}" 2>/dev/null || true; exit 0 ;;
         *) printf 'Option inconnue : %s\n' "$1" >&2; exit 1 ;;
@@ -226,17 +237,103 @@ for tool in curl unzip openssl python3; do
 done
 command -v systemctl >/dev/null && [ -d /run/systemd/system ] || die "systemd est nécessaire (services BeamMP-Server, agent, mise à jour)."
 
-if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
-    warn "Docker (avec docker compose) n'est pas installé."
-    if ask_yes "Installer Docker maintenant (dépôt officiel de Docker) ?"; then
-        install_docker
-    else
-        die "Docker est nécessaire : https://docs.docker.com/engine/install/ puis relancez ce script."
-    fi
+# Le bouton « Mettre à jour » du panel relance ce script avec --from-panel : il attend une pile
+# déployée à la fin, et la page d'avancement lirait un « done » trompeur si on s'était arrêté avant
+# de démarrer quoi que ce soit.
+[ "$FROM_PANEL" -eq 1 ] && [ "$ENGINE_OPT" = portainer ] && \
+    die "--portainer ne va pas avec --from-panel : en mode Portainer c'est vous qui déployez la pile."
+
+# Moteur de conteneurs. Ordre volontaire : le mot donné au lancement d'abord, puis le moteur de
+# l'installation DÉJÀ EN PLACE (une mise à jour ne doit jamais changer de moteur ni poser de
+# question), puis la question, et en dernier ce qui est présent sur la machine.
+
+# Nom de la commande compose du moteur, ou rien s'il n'en a pas. Podman expose « podman compose »
+# (qui délègue à podman-compose ou à docker-compose) ; les versions plus anciennes n'ont que
+# « podman-compose ».
+compose_cmd_for() {
+    case "$1" in
+        docker) docker compose version >/dev/null 2>&1 && printf 'docker compose' ;;
+        podman)
+            if podman compose version >/dev/null 2>&1; then printf 'podman compose'
+            elif command -v podman-compose >/dev/null 2>&1; then printf 'podman-compose'
+            fi ;;
+    esac
+}
+
+# Ce moteur porte-t-il déjà cette installation ? Le panneau n'a pas de nom de conteneur fixe :
+# on le cherche comme le fait la sauvegarde de secours, par le service « app » du compose.
+engine_has_panel() {
+    local e="$1" c
+    command -v "$e" >/dev/null 2>&1 || return 1
+    [ -f "$DIR/docker-compose.yml" ] || return 1
+    c="$(compose_cmd_for "$e")"
+    [ -n "$c" ] || return 1
+    [ -n "$(cd "$DIR" && $c ps -q app 2>/dev/null | head -1)" ]
+}
+
+if [ -n "$ENGINE_OPT" ]; then
+    ENGINE="$ENGINE_OPT"
+elif engine_has_panel docker; then
+    ENGINE=docker; say "Installation existante sous Docker : on continue avec Docker."
+elif engine_has_panel podman; then
+    ENGINE=podman; say "Installation existante sous Podman : on continue avec Podman."
+elif [ "$YES" -eq 0 ] && [ -r /dev/tty ]; then
+    printf '\nAvec quoi faire tourner le panneau ?\n' > /dev/tty
+    printf '  1) Docker      (le plus répandu, installé au besoin)\n' > /dev/tty
+    printf '  2) Podman      (sans démon, conteneurs sans privilège)\n' > /dev/tty
+    printf '  3) Portainer   (vous lancez la pile vous-même : rien ne sera installé)\n' > /dev/tty
+    printf 'Votre choix [1] : ' > /dev/tty
+    read -r _choix < /dev/tty || _choix=""
+    case "${_choix:-1}" in
+        1|docker)    ENGINE=docker ;;
+        2|podman)    ENGINE=podman ;;
+        3|portainer) ENGINE=portainer ;;
+        *) die "Choix non reconnu : $_choix (attendu 1, 2 ou 3, ou --docker / --podman / --portainer)." ;;
+    esac
+elif command -v docker >/dev/null 2>&1; then ENGINE=docker
+elif command -v podman >/dev/null 2>&1; then ENGINE=podman
+else ENGINE=docker
 fi
-docker info >/dev/null 2>&1 || { systemctl enable --now docker >/dev/null 2>&1 || true; }
-docker info >/dev/null 2>&1 || die "Le service Docker ne répond pas (systemctl status docker)."
-ok "Docker $(docker version --format '{{.Server.Version}}')"
+
+if [ "$ENGINE" = portainer ]; then
+    # Portainer n'est pas un moteur : c'est une interface qui pilote Docker ou Podman. On ne touche
+    # à aucun moteur et on ne démarre rien : les fichiers sont préparés, puis le script s'arrête.
+    PORTAINER_ONLY=1
+    for e in docker podman; do command -v "$e" >/dev/null 2>&1 && { ENGINE="$e"; break; }; done
+    [ "$ENGINE" = portainer ] && die "Ni Docker ni Podman sur cette machine : Portainer a besoin de l'un des deux. Installez-en un, ou relancez avec --docker / --podman."
+    say "Mode Portainer : rien ne sera installé ni démarré ($ENGINE sert seulement à lire l'existant)."
+fi
+
+CTR="$ENGINE"
+if ! command -v "$CTR" >/dev/null 2>&1; then
+    warn "$CTR n'est pas installé."
+    case "$ENGINE" in
+        docker)
+            if ask_yes "Installer Docker maintenant (dépôt officiel de Docker) ?"; then install_docker
+            else die "Docker est nécessaire : https://docs.docker.com/engine/install/ puis relancez ce script."; fi ;;
+        podman)
+            if ask_yes "Installer Podman maintenant (paquets de votre distribution) ?"; then
+                pkg_install podman
+                command -v podman >/dev/null 2>&1 || die "Podman reste introuvable après installation."
+            else die "Podman est nécessaire : https://podman.io/docs/installation puis relancez ce script."; fi ;;
+    esac
+fi
+
+COMPOSE="$(compose_cmd_for "$ENGINE")"
+if [ -z "$COMPOSE" ]; then
+    warn "$CTR est là, mais sa commande « compose » manque."
+    if [ "$ENGINE" = podman ] && ask_yes "Installer podman-compose maintenant ?"; then
+        pkg_install podman-compose
+        COMPOSE="$(compose_cmd_for podman)"
+    fi
+    [ -n "$COMPOSE" ] || die "« $CTR compose » est nécessaire et reste introuvable."
+fi
+
+if [ "$ENGINE" = docker ]; then
+    $CTR info >/dev/null 2>&1 || { systemctl enable --now docker >/dev/null 2>&1 || true; }
+fi
+$CTR info >/dev/null 2>&1 || die "Le moteur $CTR ne répond pas ($CTR info)."
+ok "$CTR $($CTR version --format '{{.Server.Version}}' 2>/dev/null || $CTR --version) — compose : $COMPOSE"
 
 # ── 2. Récupération et vérification du panel ─────────────────────────────────
 TMP="$(mktemp -d)"
@@ -316,16 +413,16 @@ fi
 # construit pas ou si le panel ne répond plus. Rangés hors du dossier update/ partagé avec le panel.
 ROLLBACK=0
 APP_CID=""
-[ -f "$DIR/docker-compose.yml" ] && APP_CID="$(cd "$DIR" && docker compose ps -q app 2>/dev/null | head -1 || true)"
+[ -f "$DIR/docker-compose.yml" ] && APP_CID="$(cd "$DIR" && $COMPOSE ps -q app 2>/dev/null | head -1 || true)"
 if [ "$FIRST_INSTALL" -eq 0 ] && [ -n "$APP_CID" ]; then
     mkdir -p "$DIR/.rollback"
     tar -C "$DIR" --exclude=./.env --exclude=./.git --exclude=./backups --exclude=./update \
         --exclude=./.rollback --exclude=./update.log --exclude=./beammp-server --exclude=./data \
         --exclude=./servers --exclude=./bibliotheque --exclude=./frontend/node_modules -czf "$DIR/.rollback/code.tgz" .
-    APP_IMAGE="$(docker inspect --format '{{.Config.Image}}' "$APP_CID")"
+    APP_IMAGE="$($CTR inspect --format '{{.Config.Image}}' "$APP_CID")"
     # Un tag garde l'image en place : sans lui, elle serait effacée dès qu'aucun conteneur ne
-    # l'utilise (par le nom, que « docker tag » accepte aussi avec le stockage containerd).
-    docker tag "$APP_IMAGE" beammp-panel-rollback:app
+    # l'utilise (par le nom, que « $CTR tag » accepte aussi avec le stockage containerd).
+    $CTR tag "$APP_IMAGE" beammp-panel-rollback:app
     ROLLBACK=1
 fi
 
@@ -536,20 +633,20 @@ rollback() {
     status rollback "$1"
     tar -C "$DIR" -xzf "$DIR/.rollback/code.tgz"
     [ -f "$TMP/env.avant-jeu" ] && cp -p "$TMP/env.avant-jeu" "$DIR/.env"
-    docker tag beammp-panel-rollback:app "$APP_IMAGE"
+    $CTR tag beammp-panel-rollback:app "$APP_IMAGE"
     # --force-recreate : seul le contenu de l'image a changé, compose garderait le conteneur cassé
-    docker compose up -d --no-build --force-recreate app
+    $COMPOSE up -d --no-build --force-recreate app
     install_agent_code
     if panel_up "$CURRENT" 180; then
         # Version précédente revenue : la sauvegarde ne sert plus
         rm -rf "$DIR/.rollback"
-        docker rmi beammp-panel-rollback:app >/dev/null 2>&1
+        $CTR rmi beammp-panel-rollback:app >/dev/null 2>&1
         status rolled_back "$1"
         printf '\033[1;31m ✗\033[0m %s\n' "Mise à jour annulée ($1) : version précédente rétablie" >&2
     else
         # Sauvegarde gardée ($DIR/.rollback, image beammp-panel-rollback:app) pour réparer à la main
         status error "$1, et la version précédente ne répond pas non plus"
-        printf '\033[1;31m ✗\033[0m %s\n' "Mise à jour annulée ($1), mais $CURRENT ne répond pas : docker compose -f $DIR/docker-compose.yml logs app" >&2
+        printf '\033[1;31m ✗\033[0m %s\n' "Mise à jour annulée ($1), mais $CURRENT ne répond pas : $COMPOSE -f $DIR/docker-compose.yml logs app" >&2
     fi
     exit 1
 }
@@ -596,21 +693,37 @@ else
     fi
 fi
 
+# Mode Portainer : tout est en place (code, .env, dossiers), rien n'est construit ni démarré.
+# C'est Portainer qui lance la pile, sinon deux outils se disputeraient les mêmes conteneurs.
+if [ "$PORTAINER_ONLY" -eq 1 ]; then
+    ok "Fichiers prêts dans $DIR (version $VERSION)"
+    printf '\nÀ faire dans Portainer :\n'
+    printf '  1. Stacks → Add stack → Repository ou Upload\n'
+    printf '  2. Fichier : %s/docker-compose.yml\n' "$DIR"
+    printf '  3. Le fichier %s/.env porte les réglages (dont APP_PORT=%s)\n' "$DIR" "$APP_PORT"
+    printf '  4. Déployer le service « app » (et « jeu » si vous hébergez le serveur de jeu),\n'
+    printf '     puis ouvrir le panneau sur le port %s\n\n' "$APP_PORT"
+    printf 'Aucun agent de mise à jour n'\''a été posé : relancez ce script avec --portainer pour\n'
+    printf 'préparer une nouvelle version, puis redéployez la pile depuis Portainer.\n'
+    status done "Fichiers prêts pour Portainer ($VERSION)"
+    exit 0
+fi
+
 status build "Construction de $VERSION"
 say "Construction (premier lancement : quelques minutes)"
 BUILD=(app); [ "$JEU" -eq 1 ] && BUILD+=(jeu)
 # Construction seule : les conteneurs en place continuent de tourner jusqu'au redémarrage
-if ! docker compose build "${BUILD[@]}"; then
+if ! $COMPOSE build "${BUILD[@]}"; then
     [ "$ROLLBACK" -eq 1 ] && rollback "construction impossible"
     die "La construction a échoué (voir ci-dessus)"
 fi
 # Première installation : crée le réseau Docker du panel, dont la passerelle sert à l'agent
-[ "$FIRST_INSTALL" -eq 0 ] || docker compose up --no-start app
+[ "$FIRST_INSTALL" -eq 0 ] || $COMPOSE up --no-start app
 
 # ── 6. Réglages du conteneur « jeu » ─────────────────────────────────────────
 docker_gw() {   # passerelle du réseau Docker du panel : joignable par lui, pas depuis le réseau local
     local project gw
-    project="$(docker compose config --format json | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["name"])')"
+    project="$($COMPOSE config --format json | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["name"])')"
     gw="$(docker network inspect -f '{{(index .IPAM.Config 0).Gateway}}' "${project}_default" 2>/dev/null || true)"
     printf '%s' "$gw" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' || die "Passerelle du réseau Docker introuvable (${project}_default)"
     printf '%s' "$gw"
@@ -644,13 +757,13 @@ fi
 
 # ── 7. Démarrage ─────────────────────────────────────────────────────────────
 status restart "Redémarrage du panel"
-docker compose up -d --force-recreate app
+$COMPOSE up -d --force-recreate app
 [ "$JEU" -eq 0 ] && [ -f "/etc/systemd/system/$AGENT_UNIT" ] && systemctl enable --now "$AGENT_UNIT" >/dev/null 2>&1 || true
 
 say "Attente du panel"
 if ! panel_up "$VERSION"; then
     [ "$ROLLBACK" -eq 1 ] && rollback "le panel ne répond pas après la mise à jour"
-    die "Le panel ne répond pas : docker compose -f $DIR/docker-compose.yml logs app"
+    die "Le panel ne répond pas : $COMPOSE -f $DIR/docker-compose.yml logs app"
 fi
 
 # Conteneur « jeu » : recréé seulement si son code a changé (le recréer arrête les serveurs)
@@ -670,7 +783,7 @@ jeu_up() {
 undo_migration() {
     warn "$1 : le serveur reste sur le service $OLD_UNIT"
     jeu_refus "$1 (retour au service $OLD_UNIT, détail dans update.log)"
-    docker compose stop jeu >/dev/null 2>&1 || true
+    $COMPOSE stop jeu >/dev/null 2>&1 || true
     cp -p "$TMP/env.avant-jeu" .env
     if [ -f "$OLD_DROPIN_DIR/beammp-panel-jeu.conf" ]; then
         mv "$OLD_DROPIN_DIR/beammp-panel-jeu.conf" "$TMP/"
@@ -678,8 +791,8 @@ undo_migration() {
     fi
     systemctl enable "$OLD_UNIT" >/dev/null 2>&1 || true
     [ "$WAS_ACTIVE" -eq 1 ] && systemctl start "$OLD_UNIT"
-    docker compose up -d --force-recreate app
-    panel_up "$VERSION" 180 || warn "Le panel ne répond pas : docker compose -f $DIR/docker-compose.yml logs app"
+    $COMPOSE up -d --force-recreate app
+    panel_up "$VERSION" 180 || warn "Le panel ne répond pas : $COMPOSE -f $DIR/docker-compose.yml logs app"
     JEU=0
 }
 if [ "$JEU" -eq 1 ]; then
@@ -698,12 +811,12 @@ if [ "$JEU" -eq 1 ]; then
         systemctl daemon-reload
     fi
     if [ "$MIGRATE" -eq 1 ] || [ "$(cat update/runner.sha 2>/dev/null)" != "$RUNNER_SHA" ] \
-       || [ -z "$(docker compose ps -q --status running jeu 2>/dev/null)" ]; then
-        docker compose up -d --force-recreate jeu
+       || [ -z "$($COMPOSE ps -q --status running jeu 2>/dev/null)" ]; then
+        $COMPOSE up -d --force-recreate jeu
     fi
     if ! jeu_up; then
         if [ "$MIGRATE" -eq 1 ]; then undo_migration "Le conteneur « jeu » ne répond pas"
-        else warn "Le conteneur « jeu » ne répond pas : docker compose -f $DIR/docker-compose.yml logs jeu"; fi
+        else warn "Le conteneur « jeu » ne répond pas : $COMPOSE -f $DIR/docker-compose.yml logs jeu"; fi
     else
         printf '%s\n' "$RUNNER_SHA" > update/runner.sha
         if [ "$WAS_ACTIVE" -eq 1 ] || { [ -n "$AUTH_KEY" ] && grep -qE '^AuthKey *= *"[^"]+"' "$SERVER_DIR/ServerConfig.toml"; }; then
@@ -713,7 +826,7 @@ if [ "$JEU" -eq 1 ]; then
             elif [ "$MIGRATE" -eq 1 ]; then
                 undo_migration "BeamMP-Server ne démarre pas dans le conteneur « jeu »"
             else
-                warn "BeamMP-Server ne démarre pas : docker compose -f $DIR/docker-compose.yml logs jeu"
+                warn "BeamMP-Server ne démarre pas : $COMPOSE -f $DIR/docker-compose.yml logs jeu"
             fi
         elif [ "$FIRST_INSTALL" -eq 1 ]; then
             warn "BeamMP-Server attend sa clé AuthKey : relancez ce script avec --auth-key VOTRE_CLÉ"
@@ -759,7 +872,7 @@ printf '{"agent": "systemd", "installed_at": %s}\n' "$(date +%s)" > update/agent
 ok "Mise à jour depuis le panel activée (unité $UNIT)"
 
 rm -rf "$DIR/.rollback"
-docker rmi beammp-panel-rollback:app >/dev/null 2>&1 || true
+$CTR rmi beammp-panel-rollback:app >/dev/null 2>&1 || true
 status "done" "Panel $VERSION en ligne"
 echo
 ok "BeamMP Panel $VERSION en ligne / online : http://$IP:$APP_PORT"
