@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import fr from '../locales/fr.json'
 import en from '../locales/en.json'
 import de from '../locales/de.json'
@@ -12,9 +12,22 @@ export type Lang = 'fr' | 'en' | 'de' | 'es' | 'pt' | 'pl' | 'ru' | 'it'
 
 const locales: Record<Lang, Record<string, string>> = { fr, en, de, es, pt, pl, ru, it }
 
-function init(): Lang {
-  return (localStorage.getItem('lang') as Lang) ?? 'fr'
+// Langue de départ : le choix déjà fait dans le panel, sinon la première langue du
+// navigateur que le panel sait parler, sinon l'anglais.
+export function initialLang(): Lang {
+  const known = (l: string | null | undefined): l is Lang => !!l && l in locales
+  const saved = localStorage.getItem('lang')
+  if (known(saved)) return saved
+  for (const l of navigator.languages ?? [navigator.language]) {
+    const short = l?.toLowerCase().split('-')[0]
+    if (known(short)) return short
+  }
+  return 'en'
 }
+
+// Dès le chargement du script, avant le premier rendu : le navigateur lit la langue de la page
+// très tôt, et propose sinon de « traduire depuis le français » une page affichée en anglais.
+document.documentElement.lang = initialLang()
 
 const Ctx = createContext<{
   lang: Lang
@@ -23,7 +36,10 @@ const Ctx = createContext<{
 }>({ lang: 'fr', setLang: () => {}, t: k => k })
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Lang>(init)
+  const [lang, setLangState] = useState<Lang>(initialLang)
+
+  // La page annonce sa vraie langue (lecteurs d'écran ; sinon le navigateur propose de « traduire depuis le français »).
+  useEffect(() => { document.documentElement.lang = lang }, [lang])
 
   const setLang = (l: Lang) => {
     setLangState(l)

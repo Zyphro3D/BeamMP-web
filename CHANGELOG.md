@@ -8,6 +8,9 @@ dernière entrée de ce fichier.
 
 ### Modifié
 
+- Langue du panel à la première ouverture : celle du navigateur si le panel la parle, sinon l'anglais
+  (c'était toujours le français). Le choix fait ensuite dans le panel reste gardé. La page annonce aussi
+  sa vraie langue : le navigateur ne propose plus de « traduire depuis le français » un panel en anglais.
 - Installation sous Linux : `install.sh` parle anglais ou français. Il prend la langue de la machine
   (anglais si elle n'est pas en français), et `--lang fr` ou `--lang en` l'impose. Questions, messages,
   erreurs et écran final sont traduits ; l'écran final n'affiche plus les deux langues à la fois.

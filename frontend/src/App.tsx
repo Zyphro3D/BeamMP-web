@@ -7,7 +7,7 @@ import { Setup }     from './pages/Setup'
 import { api }       from './lib/api'
 import { CookieBanner } from './components/ui/CookieBanner'
 import { ThemeProvider } from './context/ThemeContext'
-import { I18nProvider }  from './context/I18nContext'
+import { I18nProvider, initialLang } from './context/I18nContext'
 import { ToastProvider } from './context/ToastContext'
 import { isAuthenticated } from './lib/auth'
 
@@ -27,8 +27,7 @@ const ERROR_MESSAGES: Record<string, { title: string; back: string }> = {
 }
 
 function errorBoundaryMessages() {
-  const lang = localStorage.getItem('lang') ?? 'fr'
-  return ERROR_MESSAGES[lang] ?? ERROR_MESSAGES.fr
+  return ERROR_MESSAGES[initialLang()] ?? ERROR_MESSAGES.en
 }
 
 interface ErrorBoundaryState { hasError: boolean; message: string }
