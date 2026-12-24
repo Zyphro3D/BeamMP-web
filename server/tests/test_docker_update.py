@@ -201,7 +201,7 @@ def test_install_sh_env_set_replaces_or_appends(tmp_path):
     assert (tmp_path / ".env").read_text() == "A=1\nB=nouveau\nC=x=y\n"
 
 
-def _migratable(tmp_path, *, exec_start: str, uid: str = "1000", cfg: str | None = None):
+def _migratable(tmp_path, *, exec_start: str, uid: str = "1000", cfg: str | None = None, lang: str = "fr"):
     wd = tmp_path / "srv"
     wd.mkdir(exist_ok=True)
     (wd / "ServerConfig.toml").write_text("[General]\n")
@@ -215,7 +215,9 @@ systemctl() {{
 }}
 id() {{ echo {uid}; }}
 '''
-    script = f'DIR="{tmp_path}"\n' + fake + _sh_function("env_get") + _sh_function("migratable") + (
+    # t : même règle que dans install.sh (français si LANGUE=fr, anglais sinon)
+    langue = f'LANGUE={lang}\n' + 't() { if [ "$LANGUE" = fr ]; then printf "%s" "$1"; else printf "%s" "$2"; fi; }\n'
+    script = f'DIR="{tmp_path}"\n' + langue + fake + _sh_function("env_get") + _sh_function("migratable") + (
         'if out="$(migratable beammp.service)"; then echo "OUI:$out"; else echo "NON:$out"; fi')
     res = _strict_bash(script)
     assert res.returncode == 0, res.stderr
@@ -235,6 +237,9 @@ def test_install_sh_migrates_only_a_plain_server_unit(tmp_path):
     assert out.startswith("NON:") and "uid 1000" in out
     out, _ = _migratable(tmp_path, exec_start=f"{wd}/BeamMP-Server", cfg="/autre/ServerConfig.toml")
     assert out.startswith("NON:") and "le panel lit" in out
+    # les raisons existent aussi en anglais
+    out, _ = _migratable(tmp_path, exec_start=f"{wd}/BeamMP-Server", uid="0", lang="en")
+    assert out.startswith("NON:") and "not as uid 1000" in out
 
 
 def test_compose_jeu_service_is_unprivileged():

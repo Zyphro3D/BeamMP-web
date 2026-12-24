@@ -26,6 +26,7 @@
 #           --base URL            autre dossier de releases (tests) ; la signature reste exigée
 #           --yes                 installe Docker sans poser la question s'il manque
 #           --from-panel          mise à jour demandée depuis le panel (lancé par systemd)
+#           --lang fr|en          langue des messages (défaut : celle de la machine, anglais sinon)
 set -euo pipefail
 
 # Le script remplace son propre fichier pendant une mise à jour : bash lit le script au fil de
@@ -67,25 +68,31 @@ ok()   { printf '\033[1;32m ✓\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m !\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31m ✗\033[0m %s\n' "$*" >&2; status error "$*"; exit 1; }
 
+# Langue des messages : français si la machine est réglée en français, anglais sinon ; --lang fr|en
+# l'impose. t "texte français" "english text" rend celui qui convient.
+case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in fr*) LANGUE=fr ;; *) LANGUE=en ;; esac
+t() { if [ "$LANGUE" = fr ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+
 while [ $# -gt 0 ]; do
     case "$1" in
-        --dir)        DIR="${2:?--dir attend un dossier}"; shift 2 ;;
-        --server-dir) SERVER_DIR="${2:?--server-dir attend un dossier}"; shift 2 ;;
-        --auth-key)   AUTH_KEY="${2:?--auth-key attend une clé}"; shift 2 ;;
-        --version)    VERSION="${2:?--version attend vX.Y.Z}"; shift 2 ;;
-        --base)       BASE="${2:?--base attend une adresse}"; shift 2 ;;
+        --dir)        DIR="${2:?--dir $(t 'attend un dossier' 'expects a folder')}"; shift 2 ;;
+        --server-dir) SERVER_DIR="${2:?--server-dir $(t 'attend un dossier' 'expects a folder')}"; shift 2 ;;
+        --auth-key)   AUTH_KEY="${2:?--auth-key $(t 'attend une clé' 'expects a key')}"; shift 2 ;;
+        --version)    VERSION="${2:?--version $(t 'attend vX.Y.Z' 'expects vX.Y.Z')}"; shift 2 ;;
+        --base)       BASE="${2:?--base $(t 'attend une adresse' 'expects an address')}"; shift 2 ;;
         --yes|-y)     YES=1; shift ;;
         --docker)     ENGINE_OPT=docker; shift ;;
         --podman)     ENGINE_OPT=podman; shift ;;
         --portainer)  ENGINE_OPT=portainer; shift ;;
+        --lang)       case "${2:-}" in fr|en) LANGUE="$2" ;; *) printf '%s\n' "--lang fr|en" >&2; exit 1 ;; esac; shift 2 ;;
         --from-panel) FROM_PANEL=1; YES=1; shift ;;
         -h|--help)    sed -n '2,26p' "${BEAMMP_PANEL_SELF:-$0}" 2>/dev/null || true; exit 0 ;;
-        *) printf 'Option inconnue : %s\n' "$1" >&2; exit 1 ;;
+        *) printf '%s %s\n' "$(t 'Option inconnue :' 'Unknown option:')" "$1" >&2; exit 1 ;;
     esac
 done
 DIR="${DIR%/}"
 SERVER_DIR="${SERVER_DIR:-$DIR/beammp-server}"
-case "$DIR$SERVER_DIR" in *[[:space:]]*|*[\'\"\\\$]*) echo "Dossier refusé (espace ou caractère spécial) : $DIR / $SERVER_DIR" >&2; exit 1 ;; esac
+case "$DIR$SERVER_DIR" in *[[:space:]]*|*[\'\"\\\$]*) echo "$(t "Dossier refusé (espace ou caractère spécial) : $DIR / $SERVER_DIR" "Folder refused (space or special character): $DIR / $SERVER_DIR")" >&2; exit 1 ;; esac
 
 # Avancement lu par la carte « Mise à jour du panel » (mode --from-panel). Le dossier update/ est
 # accessible en écriture au panel : écriture dans un fichier temporaire créé ici puis renommé
@@ -101,7 +108,7 @@ status() {
     mv -f "$tmp" "$DIR/update/status.json"
 }
 
-[ "$(id -u)" -eq 0 ] || die "À lancer en root : sudo bash ${BASH_SOURCE[0]:-beammp-install.sh}"
+[ "$(id -u)" -eq 0 ] || die "$(t "À lancer en root : sudo bash ${BASH_SOURCE[0]:-beammp-install.sh}" "Run this as root: sudo bash ${BASH_SOURCE[0]:-beammp-install.sh}")"
 
 # Version du code en place (vide à la première installation)
 installed_version() {
@@ -136,7 +143,7 @@ if [ "$FROM_PANEL" -eq 1 ]; then
     req="$(head -c 4096 "$DIR/update/request.json" 2>/dev/null || true)"
     rm -f "$DIR/update/request.json"
     v="$(printf '%s' "$req" | requested_version)"
-    [ -n "$v" ] || die "Demande de mise à jour illisible"
+    [ -n "$v" ] || die "$(t "Demande de mise à jour illisible" "Unreadable update request")"
     VERSION="v$v"
     # Le panel ne peut demander qu'une version plus récente : pas de retour vers une version
     # signée mais ancienne (et peut-être vulnérable).
@@ -146,7 +153,7 @@ if [ "$FROM_PANEL" -eq 1 ]; then
     if printf '%s' "$req" | grep -qE '"action": *"jeu"' && [ "$v" = "$current" ]; then
         echo "Passage au conteneur « jeu » demandé (version $v réinstallée)"
     else
-        [ -n "$current" ] && version_lt "$current" "$v" || die "Version $v refusée : la version installée est $current"
+        [ -n "$current" ] && version_lt "$current" "$v" || die "$(t "Version $v refusée : la version installée est $current" "Version $v refused: the installed version is $current")"
     fi
 fi
 
@@ -155,7 +162,7 @@ ask_yes() {
     [ "$YES" -eq 1 ] && return 0
     [ -r /dev/tty ] || return 1
     local answer
-    printf '%s [O/n] ' "$1" > /dev/tty
+    printf '%s %s ' "$1" "$(t '[O/n]' '[Y/n]')" > /dev/tty
     read -r answer < /dev/tty || return 1
     case "$answer" in ""|o|O|oui|y|Y|yes) return 0 ;; *) return 1 ;; esac
 }
@@ -163,7 +170,7 @@ ask_yes() {
 pkg_install() {
     if command -v apt-get >/dev/null; then apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@" >/dev/null
     elif command -v dnf >/dev/null; then dnf install -y -q "$@" >/dev/null
-    else die "Installez d'abord : $*"; fi
+    else die "$(t "Installez d'abord : $*" "Install these first: $*")"; fi
 }
 
 # Docker depuis son dépôt officiel (apt ou dnf), clé de signature contrôlée par son empreinte :
@@ -181,29 +188,29 @@ docker_key() {
     fi
     local k fpr
     k="$(mktemp)"
-    curl -fsSL --connect-timeout 20 --max-time 120 --max-filesize 65536 "$1" -o "$k" || { rm -f "$k"; die "Clé de Docker introuvable : $1"; }
+    curl -fsSL --connect-timeout 20 --max-time 120 --max-filesize 65536 "$1" -o "$k" || { rm -f "$k"; die "$(t "Clé de Docker introuvable : $1" "Docker key not found: $1")"; }
     fpr="$(gpg --show-keys --with-colons "$k" 2>/dev/null | awk -F: '/^pub/{p=1; next} p && /^fpr/{print $10; p=0}' || true)"
-    [ "$fpr" = "$2" ] || { rm -f "$k"; die "Clé de Docker inattendue (empreinte ${fpr:-illisible}) : installation arrêtée."; }
+    [ "$fpr" = "$2" ] || { rm -f "$k"; die "$(t "Clé de Docker inattendue (empreinte ${fpr:-illisible}) : installation arrêtée." "Unexpected Docker key (fingerprint ${fpr:-unreadable}): installation stopped.")"; }
     install -m 0644 "$k" "$3"
     rm -f "$k"
 }
 
 install_docker() {
-    [ -r /etc/os-release ] || die "Système non reconnu : installez Docker ($DOCKER_DOC) puis relancez ce script."
+    [ -r /etc/os-release ] || die "$(t "Système non reconnu : installez Docker ($DOCKER_DOC) puis relancez ce script." "Unrecognised system: install Docker ($DOCKER_DOC), then run this script again.")"
     # Lu dans un sous-shell : os-release définit aussi VERSION, qui est la version du panel ici
     local os codename ID ID_LIKE VERSION_CODENAME UBUNTU_CODENAME
     ID="$(. /etc/os-release && printf '%s' "${ID:-}")"
     ID_LIKE="$(. /etc/os-release && printf '%s' "${ID_LIKE:-}")"
     VERSION_CODENAME="$(. /etc/os-release && printf '%s' "${VERSION_CODENAME:-}")"
     UBUNTU_CODENAME="$(. /etc/os-release && printf '%s' "${UBUNTU_CODENAME:-}")"
-    say "Installation de Docker depuis download.docker.com"
+    say "$(t "Installation de Docker depuis download.docker.com" "Installing Docker from download.docker.com")"
     if command -v apt-get >/dev/null; then
         case "$ID $ID_LIKE" in
             *ubuntu*) os=ubuntu; codename="${UBUNTU_CODENAME:-$VERSION_CODENAME}" ;;
             *debian*|*raspbian*) os=debian; codename="$VERSION_CODENAME" ;;
-            *) die "Distribution $ID non prise en charge ici : installez Docker ($DOCKER_DOC) puis relancez ce script." ;;
+            *) die "$(t "Distribution $ID non prise en charge ici : installez Docker ($DOCKER_DOC) puis relancez ce script." "Distribution $ID is not handled here: install Docker ($DOCKER_DOC), then run this script again.")" ;;
         esac
-        [ -n "$codename" ] || die "Version de $ID inconnue : installez Docker ($DOCKER_DOC) puis relancez ce script."
+        [ -n "$codename" ] || die "$(t "Version de $ID inconnue : installez Docker ($DOCKER_DOC) puis relancez ce script." "Unknown $ID version: install Docker ($DOCKER_DOC), then run this script again.")"
         install -m 0755 -d /etc/apt/keyrings
         docker_key "https://download.docker.com/linux/$os/gpg" "$DOCKER_FPR_APT" /etc/apt/keyrings/docker.asc
         printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/%s %s stable\n' \
@@ -213,7 +220,7 @@ install_docker() {
             fedora*) os=fedora ;;
             rhel*) os=rhel ;;
             *rhel*|*centos*|*fedora*) os=centos ;;
-            *) die "Distribution $ID non prise en charge ici : installez Docker ($DOCKER_DOC) puis relancez ce script." ;;
+            *) die "$(t "Distribution $ID non prise en charge ici : installez Docker ($DOCKER_DOC) puis relancez ce script." "Distribution $ID is not handled here: install Docker ($DOCKER_DOC), then run this script again.")" ;;
         esac
         install -m 0755 -d /etc/pki/rpm-gpg
         docker_key "https://download.docker.com/linux/$os/gpg" "$DOCKER_FPR_RPM" /etc/pki/rpm-gpg/docker-ce.gpg
@@ -226,22 +233,22 @@ gpgcheck=1
 gpgkey=file:///etc/pki/rpm-gpg/docker-ce.gpg
 EOF
     else
-        die "Ni apt ni dnf : installez Docker ($DOCKER_DOC) puis relancez ce script."
+        die "$(t "Ni apt ni dnf : installez Docker ($DOCKER_DOC) puis relancez ce script." "Neither apt nor dnf: install Docker ($DOCKER_DOC), then run this script again.")"
     fi
     pkg_install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 }
 
 # ── 1. Prérequis ─────────────────────────────────────────────────────────────
 for tool in curl unzip openssl python3; do
-    command -v "$tool" >/dev/null || { say "Installation de $tool"; pkg_install "$tool"; }
+    command -v "$tool" >/dev/null || { say "$(t "Installation de $tool" "Installing $tool")"; pkg_install "$tool"; }
 done
-command -v systemctl >/dev/null && [ -d /run/systemd/system ] || die "systemd est nécessaire (services BeamMP-Server, agent, mise à jour)."
+command -v systemctl >/dev/null && [ -d /run/systemd/system ] || die "$(t "systemd est nécessaire (services BeamMP-Server, agent, mise à jour)." "systemd is required (BeamMP-Server services, agent, updates).")"
 
 # Le bouton « Mettre à jour » du panel relance ce script avec --from-panel : il attend une pile
 # déployée à la fin, et la page d'avancement lirait un « done » trompeur si on s'était arrêté avant
 # de démarrer quoi que ce soit.
 [ "$FROM_PANEL" -eq 1 ] && [ "$ENGINE_OPT" = portainer ] && \
-    die "--portainer ne va pas avec --from-panel : en mode Portainer c'est vous qui déployez la pile."
+    die "$(t "--portainer ne va pas avec --from-panel : en mode Portainer c'est vous qui déployez la pile." "--portainer cannot be used with --from-panel: in Portainer mode you deploy the stack yourself.")"
 
 # Moteur de conteneurs. Ordre volontaire : le mot donné au lancement d'abord, puis le moteur de
 # l'installation DÉJÀ EN PLACE (une mise à jour ne doit jamais changer de moteur ni poser de
@@ -295,21 +302,29 @@ engine_has_panel() {
 if [ -n "$ENGINE_OPT" ]; then
     ENGINE="$ENGINE_OPT"
 elif engine_has_panel docker; then
-    ENGINE=docker; say "Installation existante sous Docker : on continue avec Docker."
+    ENGINE=docker; say "$(t "Installation existante sous Docker : on continue avec Docker." "Existing installation runs on Docker: carrying on with Docker.")"
 elif engine_has_panel podman; then
-    ENGINE=podman; say "Installation existante sous Podman : on continue avec Podman."
+    ENGINE=podman; say "$(t "Installation existante sous Podman : on continue avec Podman." "Existing installation runs on Podman: carrying on with Podman.")"
 elif [ "$YES" -eq 0 ] && [ -r /dev/tty ]; then
-    printf '\nAvec quoi faire tourner le panneau ?\n' > /dev/tty
-    printf '  1) Docker      (le plus répandu, installé au besoin)\n' > /dev/tty
-    printf '  2) Podman      (sans démon, installé au besoin)\n' > /dev/tty
-    printf '  3) Portainer   (vous lancez la pile vous-même : rien ne sera installé)\n' > /dev/tty
-    printf 'Votre choix [1] : ' > /dev/tty
+    if [ "$LANGUE" = fr ]; then
+        printf '\nAvec quoi faire tourner le panneau ?\n' > /dev/tty
+        printf '  1) Docker      (le plus répandu, installé au besoin)\n' > /dev/tty
+        printf '  2) Podman      (sans démon, installé au besoin)\n' > /dev/tty
+        printf '  3) Portainer   (vous lancez la pile vous-même : rien ne sera installé)\n' > /dev/tty
+        printf 'Votre choix [1] : ' > /dev/tty
+    else
+        printf '\nWhat should run the panel?\n' > /dev/tty
+        printf '  1) Docker      (the most common, installed if needed)\n' > /dev/tty
+        printf '  2) Podman      (no daemon, installed if needed)\n' > /dev/tty
+        printf '  3) Portainer   (you start the stack yourself: nothing will be installed)\n' > /dev/tty
+        printf 'Your choice [1]: ' > /dev/tty
+    fi
     read -r _choix < /dev/tty || _choix=""
     case "${_choix:-1}" in
         1|docker)    ENGINE=docker ;;
         2|podman)    ENGINE=podman ;;
         3|portainer) ENGINE=portainer ;;
-        *) die "Choix non reconnu : $_choix (attendu 1, 2 ou 3, ou --docker / --podman / --portainer)." ;;
+        *) die "$(t "Choix non reconnu : $_choix (attendu 1, 2 ou 3, ou --docker / --podman / --portainer)." "Unknown choice: $_choix (expected 1, 2 or 3, or --docker / --podman / --portainer).")" ;;
     esac
 elif command -v docker >/dev/null 2>&1; then ENGINE=docker
 elif command -v podman >/dev/null 2>&1; then ENGINE=podman
@@ -321,41 +336,41 @@ if [ "$ENGINE" = portainer ]; then
     # à aucun moteur et on ne démarre rien : les fichiers sont préparés, puis le script s'arrête.
     PORTAINER_ONLY=1
     for e in docker podman; do command -v "$e" >/dev/null 2>&1 && { ENGINE="$e"; break; }; done
-    [ "$ENGINE" = portainer ] && die "Ni Docker ni Podman sur cette machine : Portainer a besoin de l'un des deux. Installez-en un, ou relancez avec --docker / --podman."
-    say "Mode Portainer : rien ne sera installé ni démarré ($ENGINE sert seulement à lire l'existant)."
+    [ "$ENGINE" = portainer ] && die "$(t "Ni Docker ni Podman sur cette machine : Portainer a besoin de l'un des deux. Installez-en un, ou relancez avec --docker / --podman." "Neither Docker nor Podman on this machine: Portainer needs one of them. Install one, or run again with --docker / --podman.")"
+    say "$(t "Mode Portainer : rien ne sera installé ni démarré ($ENGINE sert seulement à lire l'existant)." "Portainer mode: nothing will be installed or started ($ENGINE is only used to read what is already there).")"
 fi
 
 CTR="$ENGINE"
 if ! command -v "$CTR" >/dev/null 2>&1; then
-    warn "$CTR n'est pas installé."
+    warn "$(t "$CTR n'est pas installé." "$CTR is not installed.")"
     case "$ENGINE" in
         docker)
-            if ask_yes "Installer Docker maintenant (dépôt officiel de Docker) ?"; then install_docker
-            else die "Docker est nécessaire : https://docs.docker.com/engine/install/ puis relancez ce script."; fi ;;
+            if ask_yes "$(t "Installer Docker maintenant (dépôt officiel de Docker) ?" "Install Docker now (Docker's official repository)?")"; then install_docker
+            else die "$(t "Docker est nécessaire : https://docs.docker.com/engine/install/ puis relancez ce script." "Docker is required: https://docs.docker.com/engine/install/, then run this script again.")"; fi ;;
         podman)
-            if ask_yes "Installer Podman maintenant (paquets de votre distribution) ?"; then
+            if ask_yes "$(t "Installer Podman maintenant (paquets de votre distribution) ?" "Install Podman now (your distribution's packages)?")"; then
                 pkg_install podman
-                command -v podman >/dev/null 2>&1 || die "Podman reste introuvable après installation."
-            else die "Podman est nécessaire : https://podman.io/docs/installation puis relancez ce script."; fi ;;
+                command -v podman >/dev/null 2>&1 || die "$(t "Podman reste introuvable après installation." "Podman is still missing after installation.")"
+            else die "$(t "Podman est nécessaire : https://podman.io/docs/installation puis relancez ce script." "Podman is required: https://podman.io/docs/installation, then run this script again.")"; fi ;;
     esac
 fi
 
 COMPOSE="$(compose_cmd_for "$ENGINE")"
 if [ -z "$COMPOSE" ]; then
-    warn "$CTR est là, mais sa commande « compose » manque."
-    if [ "$ENGINE" = podman ] && ask_yes "Installer Docker Compose v2 maintenant (l'outil seul, sans Docker) ?"; then
+    warn "$(t "$CTR est là, mais sa commande « compose » manque." "$CTR is there, but its 'compose' command is missing.")"
+    if [ "$ENGINE" = podman ] && ask_yes "$(t "Installer Docker Compose v2 maintenant (l'outil seul, sans Docker) ?" "Install Docker Compose v2 now (the tool alone, without Docker)?")"; then
         install_compose_v2 || true
         COMPOSE="$(compose_cmd_for podman)"
     fi
     [ "$ENGINE" != podman ] || [ -n "$COMPOSE" ] || \
-        die "« podman compose » avec Docker Compose v2 est nécessaire (Podman 4.7 ou plus ; podman-compose ne convient pas) : https://docs.docker.com/compose/install/standalone/ puis relancez ce script."
-    [ -n "$COMPOSE" ] || die "« $CTR compose » est nécessaire et reste introuvable."
+        die "$(t "« podman compose » avec Docker Compose v2 est nécessaire (Podman 4.7 ou plus ; podman-compose ne convient pas) : https://docs.docker.com/compose/install/standalone/ puis relancez ce script." "'podman compose' with Docker Compose v2 is required (Podman 4.7 or later; podman-compose will not do): https://docs.docker.com/compose/install/standalone/, then run this script again.")"
+    [ -n "$COMPOSE" ] || die "$(t "« $CTR compose » est nécessaire et reste introuvable." "'$CTR compose' is required and still missing.")"
 fi
 
 if [ "$ENGINE" = docker ]; then
     $CTR info >/dev/null 2>&1 || { systemctl enable --now docker >/dev/null 2>&1 || true; }
 fi
-$CTR info >/dev/null 2>&1 || die "Le moteur $CTR ne répond pas ($CTR info)."
+$CTR info >/dev/null 2>&1 || die "$(t "Le moteur $CTR ne répond pas ($CTR info)." "The $CTR engine does not answer ($CTR info).")"
 
 # Podman n'a pas de démon, donc « podman info » répond même sans socket d'API — mais
 # « podman compose » délègue à docker-compose, qui parle à l'API par /run/podman/podman.sock.
@@ -364,26 +379,26 @@ $CTR info >/dev/null 2>&1 || die "Le moteur $CTR ne répond pas ($CTR info)."
 if [ "$ENGINE" = podman ]; then
     [ -S /run/podman/podman.sock ] || systemctl enable --now podman.socket >/dev/null 2>&1 || true
     if [ ! -S /run/podman/podman.sock ]; then
-        die "L'API de Podman n'écoute pas sur /run/podman/podman.sock (systemctl enable --now podman.socket) : la construction en a besoin."
+        die "$(t "L'API de Podman n'écoute pas sur /run/podman/podman.sock (systemctl enable --now podman.socket) : la construction en a besoin." "The Podman API is not listening on /run/podman/podman.sock (systemctl enable --now podman.socket): the build needs it.")"
     fi
-    ok "API Podman présente (/run/podman/podman.sock)"
+    ok "$(t "API Podman présente (/run/podman/podman.sock)" "Podman API present (/run/podman/podman.sock)")"
     # Sans démon, rien ne relance les conteneurs au démarrage de la machine : c'est ce service, et il
     # ne reprend que ceux en « restart: always » (voir CONTAINER_RESTART plus bas).
     [ "$PORTAINER_ONLY" -eq 1 ] || systemctl enable podman-restart.service >/dev/null 2>&1 || \
-        warn "podman-restart.service introuvable : le panneau ne reviendra pas seul après un redémarrage de la machine."
+        warn "$(t "podman-restart.service introuvable : le panneau ne reviendra pas seul après un redémarrage de la machine." "podman-restart.service not found: the panel will not come back by itself after a reboot.")"
     # Conteneur LXC non privilégié (Proxmox) : Podman y range le réseau des conteneurs dans
     # /run/user/0, effacé à la fermeture de la session root. La mise à jour suivante échouait alors,
     # retour arrière compris (« open container netns », mesuré le 21/12/2026). On garde ce dossier.
     if [ "$PORTAINER_ONLY" -eq 0 ] && ! grep -q 4294967295 /proc/self/uid_map; then
-        loginctl enable-linger root || warn "loginctl enable-linger root a échoué : les mises à jour du panneau risquent d'échouer dans ce conteneur LXC."
+        loginctl enable-linger root || warn "$(t "loginctl enable-linger root a échoué : les mises à jour du panneau risquent d'échouer dans ce conteneur LXC." "loginctl enable-linger root failed: panel updates may fail in this LXC container.")"
     fi
 fi
-ok "$CTR $($CTR version --format '{{.Server.Version}}' 2>/dev/null || $CTR --version) — compose : $COMPOSE"
+ok "$CTR $($CTR version --format '{{.Server.Version}}' 2>/dev/null || $CTR --version) — $(t 'compose :' 'compose:') $COMPOSE"
 
 # ── 2. Récupération et vérification du panel ─────────────────────────────────
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"; [ -n "${BEAMMP_PANEL_SELF:-}" ] && rm -f "$BEAMMP_PANEL_SELF"' EXIT
-status download "Téléchargement de $VERSION"
+status download "$(t "Téléchargement de $VERSION" "Downloading $VERSION")"
 
 # BEAMMP_PANEL_UPDATE_BASE (.env) : autre dossier de releases, pour tester une mise à jour avant
 # publication. Sans danger : seul un manifeste signé par la clé ci-dessus est accepté.
@@ -393,19 +408,19 @@ if [ -z "$BASE" ]; then
     [ -n "$VERSION" ] || BASE="${BASE}latest/download"
 fi
 BASE="${BASE%/}"
-case "$BASE" in https://*|http://127.0.0.1[:/]*|http://localhost[:/]*|file:///*) ;; *) die "Adresse de release refusée : $BASE" ;; esac
+case "$BASE" in https://*|http://127.0.0.1[:/]*|http://localhost[:/]*|file:///*) ;; *) die "$(t "Adresse de release refusée : $BASE" "Release address refused: $BASE")" ;; esac
 
-say "Téléchargement du manifeste ($BASE)"
+say "$(t "Téléchargement du manifeste ($BASE)" "Downloading the manifest ($BASE)")"
 curl -fsSL --connect-timeout 20 --max-time 900 --max-filesize 262144 -o "$TMP/latest-stable.json" "$BASE/latest-stable.json" \
-    || die "Manifeste introuvable : $BASE/latest-stable.json"
+    || die "$(t "Manifeste introuvable : $BASE/latest-stable.json" "Manifest not found: $BASE/latest-stable.json")"
 curl -fsSL --connect-timeout 20 --max-time 900 --max-filesize 4096 -o "$TMP/sig.b64" "$BASE/latest-stable.json.sig" \
-    || die "Signature du manifeste introuvable"
-status verify "Vérification de la signature"
+    || die "$(t "Signature du manifeste introuvable" "Manifest signature not found")"
+status verify "$(t "Vérification de la signature" "Checking the signature")"
 printf '%s\n' "$PUBKEY_PEM" > "$TMP/pub.pem"
 python3 -I -c 'import base64,sys; s=open(sys.argv[1]).read().strip(); sys.stdout.buffer.write(base64.urlsafe_b64decode(s+"="*(-len(s)%4)))' \
-    "$TMP/sig.b64" > "$TMP/sig.bin" || die "Signature illisible"
+    "$TMP/sig.b64" > "$TMP/sig.bin" || die "$(t "Signature illisible" "Unreadable signature")"
 openssl pkeyutl -verify -pubin -inkey "$TMP/pub.pem" -rawin -in "$TMP/latest-stable.json" \
-    -sigfile "$TMP/sig.bin" >/dev/null 2>&1 || die "Signature du manifeste invalide : release refusée"
+    -sigfile "$TMP/sig.bin" >/dev/null 2>&1 || die "$(t "Signature du manifeste invalide : release refusée" "Invalid manifest signature: release refused")"
 
 # Manifeste signé : application, version et paquet Docker (nom, taille, empreinte, adresse)
 read -r M_VERSION M_NAME M_SIZE M_SHA M_URL < <(python3 -I - "$TMP/latest-stable.json" <<'EOF'
@@ -423,35 +438,35 @@ if not ok:
     sys.exit(1)
 print(v, d["name"], d["size"], d["sha256"], d["url"])
 EOF
-) || die "Manifeste sans paquet Docker valide (release antérieure à 3.3.0 ?)"
-[ -z "$VERSION" ] || [ "$M_VERSION" = "${VERSION#v}" ] || die "Le manifeste annonce $M_VERSION au lieu de $VERSION"
+) || die "$(t "Manifeste sans paquet Docker valide (release antérieure à 3.3.0 ?)" "Manifest without a valid Docker package (release older than 3.3.0?)")"
+[ -z "$VERSION" ] || [ "$M_VERSION" = "${VERSION#v}" ] || die "$(t "Le manifeste annonce $M_VERSION au lieu de $VERSION" "The manifest says $M_VERSION instead of $VERSION")"
 VERSION="v$M_VERSION"
 # Le manifeste est signé, mais on limite quand même l'origine du paquet : releases du dépôt, ou
 # le même dossier que le manifeste.
 case "$M_URL" in "https://github.com/$REPO/releases/download/$VERSION/$M_NAME"|"$BASE/$M_NAME") ;;
-    *) die "Adresse du paquet inattendue : $M_URL" ;; esac
+    *) die "$(t "Adresse du paquet inattendue : $M_URL" "Unexpected package address: $M_URL")" ;; esac
 
-say "Téléchargement du panel $VERSION"
-status download "Téléchargement de $VERSION"
-curl -fsSL --connect-timeout 20 --max-time 900 --max-filesize "$M_SIZE" -o "$TMP/panel.zip" "$M_URL" || die "Téléchargement impossible"
+say "$(t "Téléchargement du panel $VERSION" "Downloading panel $VERSION")"
+status download "$(t "Téléchargement de $VERSION" "Downloading $VERSION")"
+curl -fsSL --connect-timeout 20 --max-time 900 --max-filesize "$M_SIZE" -o "$TMP/panel.zip" "$M_URL" || die "$(t "Téléchargement impossible" "Download failed")"
 [ "$(stat -c %s "$TMP/panel.zip")" = "$M_SIZE" ] && [ "$(sha256sum "$TMP/panel.zip" | cut -d' ' -f1)" = "$M_SHA" ] \
-    || die "Empreinte SHA-256 de l'archive incorrecte : archive refusée"
-ok "Signature et empreinte vérifiées ($VERSION)"
+    || die "$(t "Empreinte SHA-256 de l'archive incorrecte : archive refusée" "Wrong SHA-256 checksum for the archive: archive refused")"
+ok "$(t "Signature et empreinte vérifiées ($VERSION)" "Signature and checksum verified ($VERSION)")"
 
 mkdir -p "$TMP/src"
 # -DD : fichiers datés de maintenant. BuildKit ne renvoie au build que les fichiers dont la taille
 # ou la date a changé : avec les dates de l'archive, un fichier modifié sans changer de taille
 # (VERSION = "3.3.0" → "3.3.1") resterait l'ancien dans l'image.
 unzip -q -DD "$TMP/panel.zip" -d "$TMP/src"
-[ -f "$TMP/src/docker-compose.yml" ] && [ -f "$TMP/src/install.sh" ] || die "Archive inattendue (pas de docker-compose.yml)"
+[ -f "$TMP/src/docker-compose.yml" ] && [ -f "$TMP/src/install.sh" ] || die "$(t "Archive inattendue (pas de docker-compose.yml)" "Unexpected archive (no docker-compose.yml)")"
 
 FIRST_INSTALL=1
 [ -f "$DIR/.env" ] && FIRST_INSTALL=0
 CURRENT="$(installed_version)"
 if [ -n "$CURRENT" ] && [ "$FROM_PANEL" -eq 0 ] && version_lt "$M_VERSION" "$CURRENT"; then
-    warn "Retour à une version plus ancienne ($CURRENT → $M_VERSION), demandé à la main"
+    warn "$(t "Retour à une version plus ancienne ($CURRENT → $M_VERSION), demandé à la main" "Going back to an older version ($CURRENT → $M_VERSION), asked by hand")"
 fi
-[ -d "$DIR/.git" ] && warn "Installation faite avec git détectée : les fichiers sont remplacés par ceux de la release (vos réglages restent)."
+[ -d "$DIR/.git" ] && warn "$(t "Installation faite avec git détectée : les fichiers sont remplacés par ceux de la release (vos réglages restent)." "Git-based installation detected: files are replaced with those of the release (your settings stay).")"
 
 # ── 3. Sauvegarde pour le retour arrière (mise à jour seulement) ─────────────
 # Code (hors données de l'utilisateur) et image en place : restaurés si la nouvelle version ne se
@@ -483,7 +498,7 @@ cp -a "$TMP/src/." "$DIR/"
 chmod "$mode" "$DIR"
 cd "$DIR"
 [ "$owner" = "0:0" ] || chown -R --from=0:0 "$owner" "$DIR"
-ok "Panel $VERSION copié dans $DIR"
+ok "$(t "Panel $VERSION copié dans $DIR" "Panel $VERSION copied to $DIR")"
 
 # Dossier partagé avec le panel (uid 1000 dans le conteneur) : demande et avancement
 mkdir -p update backups
@@ -512,7 +527,7 @@ run_user() {
 
 # AuthKey : clé du serveur sur accounts.beammp.com/app/keymaster (BeamMP-Server s'arrête sans elle)
 valid_key() { printf '%s' "$1" | grep -qE '^[A-Za-z0-9-]{8,100}$'; }
-if [ -n "$AUTH_KEY" ] && ! valid_key "$AUTH_KEY"; then die "Clé AuthKey au format inattendu"; fi
+if [ -n "$AUTH_KEY" ] && ! valid_key "$AUTH_KEY"; then die "$(t "Clé AuthKey au format inattendu" "AuthKey in an unexpected format")"; fi
 
 set_auth_key() {   # set_auth_key FICHIER CLÉ : remplace ou ajoute AuthKey dans [General]
     python3 -I - "$1" "$2" <<'EOF'
@@ -556,7 +571,7 @@ install_server() {
     ASSET="BeamMP-Server.$id.$ver.$arch"
     mkdir -p "$SERVER_DIR/Resources/Client" "$SERVER_DIR/Resources/Server" "$SERVER_DIR/Resources/import"
     if [ ! -x "$SERVER_DIR/BeamMP-Server" ]; then
-        say "Téléchargement de BeamMP-Server ($ASSET)"
+        say "$(t "Téléchargement de BeamMP-Server ($ASSET)" "Downloading BeamMP-Server ($ASSET)")"
         read -r S_URL S_SHA < <(curl -fsSL --connect-timeout 20 --max-time 60 "https://api.github.com/repos/BeamMP/BeamMP-Server/releases/latest" \
             | python3 -I -c '
 import json, sys
@@ -568,12 +583,12 @@ for a in rel.get("assets", []):
 else:
     linux = sorted(a["name"] for a in rel.get("assets", []) if not a["name"].endswith(".exe"))
     sys.exit("pas de binaire " + name + " ; disponibles : " + ", ".join(linux))
-' "$ASSET") || die "BeamMP-Server introuvable pour ce système ($ASSET)"
-        case "$S_URL" in https://github.com/BeamMP/BeamMP-Server/releases/download/*) ;; *) die "Adresse inattendue : $S_URL" ;; esac
-        curl -fsSL --connect-timeout 20 --max-time 900 --max-filesize 209715200 -o "$TMP/BeamMP-Server" "$S_URL" || die "Téléchargement de BeamMP-Server impossible"
-        [ "$(sha256sum "$TMP/BeamMP-Server" | cut -d' ' -f1)" = "$S_SHA" ] || die "Empreinte de BeamMP-Server incorrecte"
+' "$ASSET") || die "$(t "BeamMP-Server introuvable pour ce système ($ASSET)" "BeamMP-Server not found for this system ($ASSET)")"
+        case "$S_URL" in https://github.com/BeamMP/BeamMP-Server/releases/download/*) ;; *) die "$(t "Adresse inattendue : $S_URL" "Unexpected address: $S_URL")" ;; esac
+        curl -fsSL --connect-timeout 20 --max-time 900 --max-filesize 209715200 -o "$TMP/BeamMP-Server" "$S_URL" || die "$(t "Téléchargement de BeamMP-Server impossible" "BeamMP-Server download failed")"
+        [ "$(sha256sum "$TMP/BeamMP-Server" | cut -d' ' -f1)" = "$S_SHA" ] || die "$(t "Empreinte de BeamMP-Server incorrecte" "Wrong checksum for BeamMP-Server")"
         install -m 755 "$TMP/BeamMP-Server" "$SERVER_DIR/BeamMP-Server"
-        ok "BeamMP-Server installé (empreinte confirmée par GitHub)"
+        ok "$(t "BeamMP-Server installé (empreinte confirmée par GitHub)" "BeamMP-Server installed (checksum confirmed by GitHub)")"
     fi
     # Bibliothèques manquantes (Lua 5.3 selon les versions de BeamMP-Server)
     # Sortie de ldd lue en entier (pas de « ldd | grep -q » : SIGPIPE + pipefail)
@@ -584,7 +599,8 @@ else:
         libs="$(ldd "$SERVER_DIR/BeamMP-Server" 2>/dev/null || true)"
     fi
     if printf '%s\n' "$libs" | grep -q "not found"; then
-        warn "Bibliothèques manquantes pour BeamMP-Server : $(printf '%s\n' "$libs" | grep 'not found' | awk '{print $1}' | tr '\n' ' ')"
+        manquantes="$(printf '%s\n' "$libs" | grep 'not found' | awk '{print $1}' | tr '\n' ' ')"
+        warn "$(t "Bibliothèques manquantes pour BeamMP-Server : $manquantes" "Missing libraries for BeamMP-Server: $manquantes")"
     fi
     if [ ! -f "$SERVER_DIR/ServerConfig.toml" ]; then
         cat > "$SERVER_DIR/ServerConfig.toml" <<EOF
@@ -608,9 +624,9 @@ if [ "$FIRST_INSTALL" -eq 1 ]; then
     RUN_USER="$(run_user)"
     install_server "$RUN_USER"
     if [ -z "$AUTH_KEY" ] && [ -r /dev/tty ] && [ "$YES" -eq 0 ]; then
-        printf 'Clé AuthKey du serveur (https://accounts.beammp.com/app/keymaster), Entrée pour plus tard : ' > /dev/tty
+        printf '%s' "$(t 'Clé AuthKey du serveur (https://accounts.beammp.com/app/keymaster), Entrée pour plus tard : ' 'Server AuthKey (https://accounts.beammp.com/app/keymaster), Enter to do it later: ')" > /dev/tty
         read -r AUTH_KEY < /dev/tty || AUTH_KEY=""
-        if [ -n "$AUTH_KEY" ] && ! valid_key "$AUTH_KEY"; then warn "Clé au format inattendu : ignorée"; AUTH_KEY=""; fi
+        if [ -n "$AUTH_KEY" ] && ! valid_key "$AUTH_KEY"; then warn "$(t "Clé au format inattendu : ignorée" "Key in an unexpected format: ignored")"; AUTH_KEY=""; fi
     fi
     SUPERADMIN_PW="$(rand 20)"
     sed -e "s|^JWT_SECRET=.*|JWT_SECRET=$(rand 64)|" \
@@ -623,9 +639,9 @@ if [ "$FIRST_INSTALL" -eq 1 ]; then
         -e "s|^BEAMMP_CONFIG_PATH=.*|BEAMMP_CONFIG_PATH=$SERVER_DIR/ServerConfig.toml|" \
         .env.example > .env
     chmod 600 .env
-    ok "Réglages créés (.env) : clé de session et mot de passe générés"
+    ok "$(t "Réglages créés (.env) : clé de session et mot de passe générés" "Settings created (.env): session key and password generated")"
 else
-    ok "Réglages existants conservés (.env)"
+    ok "$(t "Réglages existants conservés (.env)" "Existing settings kept (.env)")"
 fi
 
 # Clé AuthKey donnée (première installation, ou relance avec --auth-key) : écrite dans la
@@ -633,9 +649,9 @@ fi
 if [ -n "$AUTH_KEY" ]; then
     if [ -f "$SERVER_DIR/ServerConfig.toml" ]; then
         set_auth_key "$SERVER_DIR/ServerConfig.toml" "$AUTH_KEY"
-        ok "Clé AuthKey enregistrée"
+        ok "$(t "Clé AuthKey enregistrée" "AuthKey saved")"
     else
-        warn "--auth-key ignorée : pas de $SERVER_DIR/ServerConfig.toml (serveur installé ailleurs)"
+        warn "$(t "--auth-key ignorée : pas de $SERVER_DIR/ServerConfig.toml (serveur installé ailleurs)" "--auth-key ignored: no $SERVER_DIR/ServerConfig.toml (server installed elsewhere)")"
     fi
 fi
 
@@ -668,13 +684,13 @@ install_agent_code() {
     if ! cmp -s "$DIR/agent/beammp-agent.py" "$target"; then
         install -m 755 "$DIR/agent/beammp-agent.py" "$target"
         systemctl restart "$AGENT_UNIT" >/dev/null 2>&1 || true
-        ok "beammp-agent mis à jour ($target)"
+        ok "$(t "beammp-agent mis à jour ($target)" "beammp-agent updated ($target)")"
     fi
 }
 
 rollback() {
     set +e    # aller au bout du retour arrière même si une étape échoue
-    warn "$1 : retour à la version précédente"
+    warn "$(t "$1 : retour à la version précédente" "$1: back to the previous version")"
     status rollback "$1"
     tar -C "$DIR" -xzf "$DIR/.rollback/code.tgz"
     [ -f "$TMP/env.avant-jeu" ] && cp -p "$TMP/env.avant-jeu" "$DIR/.env"
@@ -687,11 +703,11 @@ rollback() {
         rm -rf "$DIR/.rollback"
         $CTR rmi beammp-panel-rollback:app >/dev/null 2>&1
         status rolled_back "$1"
-        printf '\033[1;31m ✗\033[0m %s\n' "Mise à jour annulée ($1) : version précédente rétablie" >&2
+        printf '\033[1;31m ✗\033[0m %s\n' "$(t "Mise à jour annulée ($1) : version précédente rétablie" "Update cancelled ($1): previous version restored")" >&2
     else
         # Sauvegarde gardée ($DIR/.rollback, image beammp-panel-rollback:app) pour réparer à la main
-        status error "$1, et la version précédente ne répond pas non plus"
-        printf '\033[1;31m ✗\033[0m %s\n' "Mise à jour annulée ($1), mais $CURRENT ne répond pas : $COMPOSE -f $DIR/docker-compose.yml logs app" >&2
+        status error "$(t "$1, et la version précédente ne répond pas non plus" "$1, and the previous version does not answer either")"
+        printf '\033[1;31m ✗\033[0m %s\n' "$(t "Mise à jour annulée ($1), mais $CURRENT ne répond pas : $COMPOSE -f $DIR/docker-compose.yml logs app" "Update cancelled ($1), but $CURRENT does not answer: $COMPOSE -f $DIR/docker-compose.yml logs app")" >&2
     fi
     exit 1
 }
@@ -704,15 +720,15 @@ JEU=0; MIGRATE=0; OLD_UNIT=""; OLD_DROPIN_DIR=""; WAS_ACTIVE=0
 # sous l'uid 1000, et c'est bien le serveur que le panel lit (.env). Sinon, rien ne change.
 migratable() {
     local unit="$1" wd exe user cfg
-    [ "$(systemctl show -P LoadState "$unit" 2>/dev/null)" = loaded ] || { echo "service $unit introuvable"; return 1; }
+    [ "$(systemctl show -P LoadState "$unit" 2>/dev/null)" = loaded ] || { echo "$(t "service $unit introuvable" "service $unit not found")"; return 1; }
     wd="$(systemctl show -P WorkingDirectory "$unit")"
     exe="$(systemctl show -P ExecStart "$unit" | sed -nE 's/.*argv\[\]=([^;]*[^; ]) *;.*/\1/p')"
     user="$(systemctl show -P User "$unit")"
-    [ -n "$wd" ] && [ "$exe" = "$wd/BeamMP-Server" ] || { echo "$unit ne lance pas <dossier>/BeamMP-Server sans option (ExecStart : $exe)"; return 1; }
-    [ "$(id -u "${user:-root}" 2>/dev/null)" = 1000 ] || { echo "$unit tourne sous ${user:-root}, pas sous l'uid 1000"; return 1; }
+    [ -n "$wd" ] && [ "$exe" = "$wd/BeamMP-Server" ] || { echo "$(t "$unit ne lance pas <dossier>/BeamMP-Server sans option (ExecStart : $exe)" "$unit does not run <folder>/BeamMP-Server without options (ExecStart: $exe)")"; return 1; }
+    [ "$(id -u "${user:-root}" 2>/dev/null)" = 1000 ] || { echo "$(t "$unit tourne sous ${user:-root}, pas sous l'uid 1000" "$unit runs as ${user:-root}, not as uid 1000")"; return 1; }
     cfg="$(env_get BEAMMP_CONFIG_PATH)"
     [ -f "$wd/ServerConfig.toml" ] && [ "$(realpath -m "$cfg")" = "$(realpath -m "$wd/ServerConfig.toml")" ] \
-        || { echo "le panel lit $cfg, pas $wd/ServerConfig.toml"; return 1; }
+        || { echo "$(t "le panel lit $cfg, pas $wd/ServerConfig.toml" "the panel reads $cfg, not $wd/ServerConfig.toml")"; return 1; }
     printf '%s' "$wd"
 }
 # Raison affichée par le panel (section Serveurs) quand la bascule n'est pas faite
@@ -724,7 +740,7 @@ elif [ "$FIRST_INSTALL" -eq 1 ]; then
     JEU=1
 elif [ -n "$(env_get INSTANCES)" ]; then
     WHY="plusieurs serveurs déclarés dans .env (INSTANCES)"
-    warn "Serveur laissé tel quel ($WHY) : pas de bouton « Ajouter un serveur »"
+    warn "$(t "Serveur laissé tel quel ($WHY) : pas de bouton « Ajouter un serveur »" "Server left as it is ($WHY): no 'Add a server' button")"
     jeu_refus "$WHY"
 else
     OLD_UNIT="$(env_get BEAMMP_AGENT_SERVICE)"
@@ -733,7 +749,7 @@ else
     if WHY="$(migratable "$OLD_UNIT")"; then
         JEU=1; MIGRATE=1; SERVER_DIR="$WHY"
     else
-        warn "Serveur laissé tel quel ($WHY) : pas de bouton « Ajouter un serveur »"
+        warn "$(t "Serveur laissé tel quel ($WHY) : pas de bouton « Ajouter un serveur »" "Server left as it is ($WHY): no 'Add a server' button")"
         jeu_refus "$WHY"
     fi
 fi
@@ -741,29 +757,40 @@ fi
 # Mode Portainer : tout est en place (code, .env, dossiers), rien n'est construit ni démarré.
 # C'est Portainer qui lance la pile, sinon deux outils se disputeraient les mêmes conteneurs.
 if [ "$PORTAINER_ONLY" -eq 1 ]; then
-    ok "Fichiers prêts dans $DIR (version $VERSION)"
-    printf '\nÀ faire dans Portainer :\n'
-    printf '  1. Stacks → Add stack → Repository ou Upload\n'
-    printf '  2. Fichier : %s/docker-compose.yml\n' "$DIR"
-    printf '  3. Le fichier %s/.env porte les réglages (dont APP_PORT=%s)\n' "$DIR" "$APP_PORT"
-    printf '  4. Déployer le service « app » (et « jeu » si vous hébergez le serveur de jeu),\n'
-    printf '     puis ouvrir le panneau sur le port %s\n\n' "$APP_PORT"
-    printf 'Aucun agent de mise à jour n'\''a été posé : relancez ce script avec --portainer pour\n'
-    printf 'préparer une nouvelle version, puis redéployez la pile depuis Portainer.\n'
-    status done "Fichiers prêts pour Portainer ($VERSION)"
+    ok "$(t "Fichiers prêts dans $DIR (version $VERSION)" "Files ready in $DIR (version $VERSION)")"
+    if [ "$LANGUE" = fr ]; then
+        printf '\nÀ faire dans Portainer :\n'
+        printf '  1. Stacks → Add stack → Repository ou Upload\n'
+        printf '  2. Fichier : %s/docker-compose.yml\n' "$DIR"
+        printf '  3. Le fichier %s/.env porte les réglages (dont APP_PORT=%s)\n' "$DIR" "$APP_PORT"
+        printf '  4. Déployer le service « app » (et « jeu » si vous hébergez le serveur de jeu),\n'
+        printf '     puis ouvrir le panneau sur le port %s\n\n' "$APP_PORT"
+        printf 'Aucun agent de mise à jour n'\''a été posé : relancez ce script avec --portainer pour\n'
+        printf 'préparer une nouvelle version, puis redéployez la pile depuis Portainer.\n'
+    else
+        printf '\nTo do in Portainer:\n'
+        printf '  1. Stacks → Add stack → Repository or Upload\n'
+        printf '  2. File: %s/docker-compose.yml\n' "$DIR"
+        printf '  3. The file %s/.env holds the settings (including APP_PORT=%s)\n' "$DIR" "$APP_PORT"
+        printf '  4. Deploy the "app" service (and "jeu" if you host the game server),\n'
+        printf '     then open the panel on port %s\n\n' "$APP_PORT"
+        printf 'No update agent was installed: run this script again with --portainer to\n'
+        printf 'prepare a new version, then redeploy the stack from Portainer.\n'
+    fi
+    status done "$(t "Fichiers prêts pour Portainer ($VERSION)" "Files ready for Portainer ($VERSION)")"
     exit 0
 fi
 
 # Relance au démarrage de la machine : podman-restart.service ne reprend que « always »
 [ "$ENGINE" != podman ] || [ -n "$(env_get CONTAINER_RESTART)" ] || env_set CONTAINER_RESTART always
 
-status build "Construction de $VERSION"
-say "Construction (premier lancement : quelques minutes)"
+status build "$(t "Construction de $VERSION" "Building $VERSION")"
+say "$(t "Construction (premier lancement : quelques minutes)" "Building (first run: a few minutes)")"
 BUILD=(app); [ "$JEU" -eq 1 ] && BUILD+=(jeu)
 # Construction seule : les conteneurs en place continuent de tourner jusqu'au redémarrage
 if ! $COMPOSE build "${BUILD[@]}"; then
-    [ "$ROLLBACK" -eq 1 ] && rollback "construction impossible"
-    die "La construction a échoué (voir ci-dessus)"
+    [ "$ROLLBACK" -eq 1 ] && rollback "$(t "construction impossible" "build failed")"
+    die "$(t "La construction a échoué (voir ci-dessus)" "The build failed (see above)")"
 fi
 # Première installation : crée le réseau Docker du panel, dont la passerelle sert à l'agent
 [ "$FIRST_INSTALL" -eq 0 ] || $COMPOSE up --no-start app
@@ -776,7 +803,7 @@ docker_gw() {   # passerelle du réseau Docker du panel : joignable par lui, pas
     local champ='{{(index .IPAM.Config 0).Gateway}}'
     [ "$ENGINE" != podman ] || champ='{{(index .Subnets 0).Gateway}}'
     gw="$($CTR network inspect -f "$champ" "${project}_default" 2>/dev/null || true)"
-    printf '%s' "$gw" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' || die "Passerelle du réseau du panneau introuvable (${project}_default)"
+    printf '%s' "$gw" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' || die "$(t "Passerelle du réseau du panneau introuvable (${project}_default)" "Gateway of the panel network not found (${project}_default)")"
     printf '%s' "$gw"
 }
 if [ "$JEU" -eq 1 ]; then
@@ -803,18 +830,18 @@ if [ "$JEU" -eq 1 ]; then
 elif [ -f "/etc/systemd/system/$AGENT_UNIT" ]; then
     install_agent_code
 else
-    warn "beammp-agent absent : boutons Redémarrer / Mettre à jour le serveur indisponibles (voir README)"
+    warn "$(t "beammp-agent absent : boutons Redémarrer / Mettre à jour le serveur indisponibles (voir README)" "beammp-agent missing: the Restart / Update server buttons are unavailable (see README)")"
 fi
 
 # ── 7. Démarrage ─────────────────────────────────────────────────────────────
-status restart "Redémarrage du panel"
+status restart "$(t "Redémarrage du panel" "Restarting the panel")"
 $COMPOSE up -d --force-recreate app
 [ "$JEU" -eq 0 ] && [ -f "/etc/systemd/system/$AGENT_UNIT" ] && systemctl enable --now "$AGENT_UNIT" >/dev/null 2>&1 || true
 
-say "Attente du panel"
+say "$(t "Attente du panel" "Waiting for the panel")"
 if ! panel_up "$VERSION"; then
-    [ "$ROLLBACK" -eq 1 ] && rollback "le panel ne répond pas après la mise à jour"
-    die "Le panel ne répond pas : $COMPOSE -f $DIR/docker-compose.yml logs app"
+    [ "$ROLLBACK" -eq 1 ] && rollback "$(t "le panel ne répond pas après la mise à jour" "the panel does not answer after the update")"
+    die "$(t "Le panel ne répond pas : $COMPOSE -f $DIR/docker-compose.yml logs app" "The panel does not answer: $COMPOSE -f $DIR/docker-compose.yml logs app")"
 fi
 
 # Conteneur « jeu » : recréé seulement si son code a changé (le recréer arrête les serveurs)
@@ -832,7 +859,7 @@ jeu_up() {
 }
 # Service systemd remis en place si la bascule vers le conteneur « jeu » échoue
 undo_migration() {
-    warn "$1 : le serveur reste sur le service $OLD_UNIT"
+    warn "$(t "$1 : le serveur reste sur le service $OLD_UNIT" "$1: the server stays on the $OLD_UNIT service")"
     jeu_refus "$1 (retour au service $OLD_UNIT, détail dans update.log)"
     $COMPOSE stop jeu >/dev/null 2>&1 || true
     cp -p "$TMP/env.avant-jeu" .env
@@ -843,14 +870,14 @@ undo_migration() {
     systemctl enable "$OLD_UNIT" >/dev/null 2>&1 || true
     [ "$WAS_ACTIVE" -eq 1 ] && systemctl start "$OLD_UNIT"
     $COMPOSE up -d --force-recreate app
-    panel_up "$VERSION" 180 || warn "Le panel ne répond pas : $COMPOSE -f $DIR/docker-compose.yml logs app"
+    panel_up "$VERSION" 180 || warn "$(t "Le panel ne répond pas : $COMPOSE -f $DIR/docker-compose.yml logs app" "The panel does not answer: $COMPOSE -f $DIR/docker-compose.yml logs app")"
     JEU=0
 }
 if [ "$JEU" -eq 1 ]; then
     RUNNER_SHA="$(cat Dockerfile server/requirements.txt server/beammp_panel/runner.py server/beammp_panel/supervisor.py \
         server/beammp_panel/config.py server/beammp_panel/servers.py | sha256sum | cut -d' ' -f1)"
     if [ "$MIGRATE" -eq 1 ]; then
-        status restart "Passage du serveur BeamMP dans le conteneur « jeu »"
+        status restart "$(t "Passage du serveur BeamMP dans le conteneur « jeu »" "Moving the BeamMP server into the 'jeu' container")"
         systemctl is-active --quiet "$OLD_UNIT" && WAS_ACTIVE=1
         # Arrêté et désactivé : jamais deux serveurs sur le même port. Un « systemctl restart » lancé par un
         # autre outil le relancerait quand même, sur le même dossier : refusé par ce complément.
@@ -867,20 +894,20 @@ if [ "$JEU" -eq 1 ]; then
     fi
     if ! jeu_up; then
         if [ "$MIGRATE" -eq 1 ]; then undo_migration "Le conteneur « jeu » ne répond pas"
-        else warn "Le conteneur « jeu » ne répond pas : $COMPOSE -f $DIR/docker-compose.yml logs jeu"; fi
+        else warn "$(t "Le conteneur « jeu » ne répond pas : $COMPOSE -f $DIR/docker-compose.yml logs jeu" "The 'jeu' container does not answer: $COMPOSE -f $DIR/docker-compose.yml logs jeu")"; fi
     else
         printf '%s\n' "$RUNNER_SHA" > update/runner.sha
         if [ "$WAS_ACTIVE" -eq 1 ] || { [ -n "$AUTH_KEY" ] && grep -qE '^AuthKey *= *"[^"]+"' "$SERVER_DIR/ServerConfig.toml"; }; then
             # Démarré (ou relancé pour une nouvelle clé), puis gardé en marche à chaque démarrage du conteneur
             if runner_call POST /servers/default/restart | grep -q '"running": *true'; then
-                ok "BeamMP-Server démarré dans le conteneur « jeu » (port $GAME_PORT)"
+                ok "$(t "BeamMP-Server démarré dans le conteneur « jeu » (port $GAME_PORT)" "BeamMP-Server started in the 'jeu' container (port $GAME_PORT)")"
             elif [ "$MIGRATE" -eq 1 ]; then
                 undo_migration "BeamMP-Server ne démarre pas dans le conteneur « jeu »"
             else
-                warn "BeamMP-Server ne démarre pas : $COMPOSE -f $DIR/docker-compose.yml logs jeu"
+                warn "$(t "BeamMP-Server ne démarre pas : $COMPOSE -f $DIR/docker-compose.yml logs jeu" "BeamMP-Server does not start: $COMPOSE -f $DIR/docker-compose.yml logs jeu")"
             fi
         elif [ "$FIRST_INSTALL" -eq 1 ]; then
-            warn "BeamMP-Server attend sa clé AuthKey : relancez ce script avec --auth-key VOTRE_CLÉ"
+            warn "$(t "BeamMP-Server attend sa clé AuthKey : relancez ce script avec --auth-key VOTRE_CLÉ" "BeamMP-Server is waiting for its AuthKey: run this script again with --auth-key YOUR_KEY")"
         fi
     fi
     if [ "$MIGRATE" -eq 1 ] && [ "$JEU" -eq 1 ]; then
@@ -892,7 +919,7 @@ if [ "$JEU" -eq 1 ]; then
             mv /etc/sudoers.d/beammp-agent /etc/beammp-agent.sudoers.retire
         fi
         rm -f update/jeu-refus.txt
-        ok "Serveur BeamMP passé dans le conteneur « jeu » ($SERVER_DIR) ; $OLD_UNIT et beammp-agent désactivés"
+        ok "$(t "Serveur BeamMP passé dans le conteneur « jeu » ($SERVER_DIR) ; $OLD_UNIT et beammp-agent désactivés" "BeamMP server moved into the 'jeu' container ($SERVER_DIR); $OLD_UNIT and beammp-agent disabled")"
     fi
 fi
 
@@ -920,23 +947,29 @@ EOF
 systemctl daemon-reload
 systemctl enable --now "$UNIT.path" >/dev/null 2>&1
 printf '{"agent": "systemd", "installed_at": %s}\n' "$(date +%s)" > update/agent.json
-ok "Mise à jour depuis le panel activée (unité $UNIT)"
+ok "$(t "Mise à jour depuis le panel activée (unité $UNIT)" "Updates from the panel enabled (unit $UNIT)")"
 
 rm -rf "$DIR/.rollback"
 $CTR rmi beammp-panel-rollback:app >/dev/null 2>&1 || true
-status "done" "Panel $VERSION en ligne"
+status "done" "$(t "Panel $VERSION en ligne" "Panel $VERSION online")"
 echo
-ok "BeamMP Panel $VERSION en ligne / online : http://$IP:$APP_PORT"
+ok "$(t "BeamMP Panel $VERSION en ligne : http://$IP:$APP_PORT" "BeamMP Panel $VERSION online: http://$IP:$APP_PORT")"
 if [ "$FIRST_INSTALL" -eq 1 ]; then
-    cat <<EOF
+    if [ "$LANGUE" = fr ]; then cat <<EOF
 
-   Identifiants (à changer dans le panel) / Credentials (change them in the panel):
+   Identifiants (à changer dans le panel) :
      $(grep -m1 '^SUPERADMIN_USERNAME=' .env | cut -d= -f2) / $SUPERADMIN_PW
 
    Serveur BeamMP : $SERVER_DIR (conteneur « jeu »). Port à ouvrir vers cette machine pour
    les joueurs : $GAME_PORT TCP+UDP. Sans clé AuthKey, relancez ce script avec --auth-key CLÉ.
+EOF
+    else cat <<EOF
+
+   Credentials (change them in the panel):
+     $(grep -m1 '^SUPERADMIN_USERNAME=' .env | cut -d= -f2) / $SUPERADMIN_PW
 
    BeamMP server: $SERVER_DIR ("jeu" container). Port to open to this machine for
    players: $GAME_PORT TCP+UDP. No AuthKey yet? Run this script again with --auth-key KEY.
 EOF
+    fi
 fi

@@ -4,6 +4,14 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/).
 `X-BeamMP-Panel-Version` (header HTTP sur chaque réponse API) reflète la
 dernière entrée de ce fichier.
 
+## [À venir]
+
+### Modifié
+
+- Installation sous Linux : `install.sh` parle anglais ou français. Il prend la langue de la machine
+  (anglais si elle n'est pas en français), et `--lang fr` ou `--lang en` l'impose. Questions, messages,
+  erreurs et écran final sont traduits ; l'écran final n'affiche plus les deux langues à la fois.
+
 ## [3.6.0] — 2026-12-21
 
 ### À lire avant la mise à jour
