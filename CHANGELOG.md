@@ -6,6 +6,14 @@ dernière entrée de ce fichier.
 
 ## [À venir]
 
+## [3.6.1] — 2026-12-26
+
+### Corrigé
+
+- Appli Windows, premier lancement : le bouton « Terminer » de l'assistant n'affiche plus « Internal
+  Server Error », et le serveur BeamMP démarre aussitôt. En 3.6.0, les réglages étaient enregistrés
+  mais le serveur ne démarrait qu'après avoir relancé le panel.
+
 ### Modifié
 
 - Langue du panel à la première ouverture : celle du navigateur si le panel la parle, sinon l'anglais

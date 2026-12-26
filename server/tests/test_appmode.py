@@ -92,6 +92,22 @@ def test_setup_wizard(app_env):
         assert login.json()["user"]["role"] == "superadmin"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="exécutable factice en script shebang")
+def test_setup_wizard_starts_server(app_env, monkeypatch):
+    """« Terminer » dans l'appli réelle (surveillance active) : pas d'erreur, et le serveur démarre."""
+    from beammp_panel.app import create_app
+    monkeypatch.setattr(updater, "enabled", lambda: False)      # pas de réseau pendant les tests
+    server_dir = app_env / "BeamMP-Server"
+    fake_server(server_dir)
+    with TestClient(create_app(start_watchers=True, frontend_dir=""), base_url="http://127.0.0.1:3000") as client:
+        r = client.post("/api/setup", json={"serverDir": str(server_dir), "username": "zyphro",
+                                            "password": "motdepasse", "authKey": "cle-123"})
+        assert r.json() == {"configured": True}, r.text
+        sp = supervisor.get(C.config.instances[0])
+        assert sp.running()
+    assert not sp.running()
+
+
 def test_setup_refused_from_network(app_env, monkeypatch):
     from beammp_panel.app import create_app
     monkeypatch.setattr(routes_app, "LOCAL_HOSTS", {"127.0.0.1"})

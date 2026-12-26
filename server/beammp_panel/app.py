@@ -333,9 +333,6 @@ def create_app(*, start_watchers: bool = True, frontend_dir: str | None = None) 
                 log.info("Journal d'audit : %s lignes de plus de %s jours retirées", partis, audit.RETENTION_JOURS)
         except Exception:      # un ménage raté ne doit pas empêcher le panel de démarrer
             log.exception("Journal d'audit : ménage impossible")
-        # Une archive par jour (P9), tenue par le panneau lui-même : rien à installer à côté.
-        if start_watchers:
-            app.state.backup_task = asyncio.get_running_loop().create_task(backup.boucle_quotidienne())
         await start_runtime()
 
     routes_app.reload_runtime = reload_runtime
