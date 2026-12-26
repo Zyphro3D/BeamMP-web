@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import re
@@ -66,6 +67,26 @@ def test_host_status_is_read_and_stale_status_ignored(host_dir):
     assert updater.public_state()["host"] == {}
     (host_dir / "status.json").write_text("[1, 2]")
     assert updater.public_state()["host"] == {}
+
+
+def test_periodic_check_finds_new_versions_and_keeps_a_known_one(host_dir, monkeypatch):
+    """Un panel resté allumé voit la version sortie après son démarrage, et une coupure réseau ne l'efface pas."""
+    results = iter(["current", "available", "error", "downloading"])
+    seen = []
+
+    async def fake_check():
+        updater.STATE.update(phase=next(results))
+
+    async def fake_sleep(_seconds):
+        seen.append(updater.STATE["phase"])
+        if len(seen) == 5:
+            raise asyncio.CancelledError
+    monkeypatch.setattr(updater, "check", fake_check)
+    monkeypatch.setattr(updater.asyncio, "sleep", fake_sleep)
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(updater.check_periodically())
+    # 5e tour : installation en cours, aucune vérification (results serait épuisé).
+    assert seen == ["current", "available", "available", "downloading", "downloading"]
 
 
 def test_admin_cannot_request_update(client, host_dir):

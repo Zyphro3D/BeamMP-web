@@ -6,6 +6,7 @@ import { Palette } from '../../components/layout/Palette'
 import { PiedDePage } from '../../components/layout/PiedDePage'
 import { useServerStatus } from '../../hooks/useServerStatus'
 import { ErrorBanner } from '../../components/ui/ErrorBanner'
+import { PanelUpdateCard } from '../../components/admin/AppControls'
 import { getStoredUser } from '../../lib/auth'
 import { useI18n } from '../../context/I18nContext'
 import { SectionDashboard } from './SectionDashboard'
@@ -184,6 +185,8 @@ export function Dashboard() {
             Le titre ne suffit pas — le menu dit « Mods », la page « Gestion des mods ». */}
         <main className="flex-1 shell py-6" data-ecran-actif={section}>
           <h1 className="text-2xl font-bold mb-4">{t(SECTION_TITLES[section])}</h1>
+          {/* Mise à jour du panel : annoncée sur tous les écrans, réglable dans la configuration */}
+          <PanelUpdateCard toujours={section === 'config'} />
           {alerts.filter(a => !dismissedAlerts.has(a.type)).map(a => (
             <div className="mb-4" key={a.type}>
               <ErrorBanner

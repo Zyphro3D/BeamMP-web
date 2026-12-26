@@ -314,6 +314,8 @@
   "local_server_stop": "Zatrzymaj",
   "panel_update": "Aktualizacja panelu",
   "panel_update_check": "Sprawdź",
+  "panel_update_available": "Wersja {v} jest dostępna.",
+  "panel_update_notes": "Zobacz nowości",
   "panel_update_restarting": "Instalowanie… panel uruchamia się ponownie, strona przeładuje się sama.",
   "panel_update_failed": "Aktualizacja anulowana, przywrócono poprzednią wersję:",
   "panel_update_full": "Wersja {v} wymaga ponownego pobrania całej aplikacji.",

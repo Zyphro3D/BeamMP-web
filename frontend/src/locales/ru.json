@@ -314,6 +314,8 @@
   "local_server_stop": "Остановить",
   "panel_update": "Обновление панели",
   "panel_update_check": "Проверить",
+  "panel_update_available": "Доступна версия {v}.",
+  "panel_update_notes": "Что нового",
   "panel_update_restarting": "Установка… панель перезапускается, страница перезагрузится сама.",
   "panel_update_failed": "Обновление отменено, восстановлена предыдущая версия:",
   "panel_update_full": "Версия {v} требует заново скачать приложение целиком.",

@@ -7,7 +7,7 @@ import { Toggle } from '../../components/ui/Toggle'
 import { CarteReglages, ChampReglage } from '../../components/ui/Reglages'
 import { reglagesDe, reglageVisible, type Reglage } from '../../lib/reglages'
 import { BeamMPTextEditor } from '../../components/ui/BeamMPTextEditor'
-import { LocalServerControls, PanelUpdateCard } from '../../components/admin/AppControls'
+import { LocalServerControls } from '../../components/admin/AppControls'
 import { DiscordSettingsCard } from '../../components/admin/DiscordSettings'
 import { getStoredUser } from '../../lib/auth'
 import { couleurLigne, typeDeLigne } from '../../lib/journal'
@@ -269,7 +269,6 @@ export function SectionConfig({ instanceId, nomServeur, cibleReglage, onAller, c
           </div>
         )}
         <LocalServerControls instanceId={instanceId} />
-        <PanelUpdateCard />
       </div>
 
       {getStoredUser()?.role === 'superadmin' && <DiscordSettingsCard instanceId={instanceId} />}

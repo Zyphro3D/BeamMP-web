@@ -314,6 +314,8 @@
   "local_server_stop": "Ferma",
   "panel_update": "Aggiornamento del pannello",
   "panel_update_check": "Verifica",
+  "panel_update_available": "La versione {v} è disponibile.",
+  "panel_update_notes": "Vedi le novità",
   "panel_update_restarting": "Installazione… il pannello si riavvia, la pagina si ricarica da sola.",
   "panel_update_failed": "Aggiornamento annullato, versione precedente ripristinata:",
   "panel_update_full": "La versione {v} richiede di riscaricare l'applicazione completa.",

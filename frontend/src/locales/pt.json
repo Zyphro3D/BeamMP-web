@@ -314,6 +314,8 @@
   "local_server_stop": "Parar",
   "panel_update": "Atualização do painel",
   "panel_update_check": "Verificar",
+  "panel_update_available": "A versão {v} está disponível.",
+  "panel_update_notes": "Ver as novidades",
   "panel_update_restarting": "A instalar… o painel reinicia, a página recarrega sozinha.",
   "panel_update_failed": "Atualização cancelada, versão anterior reposta:",
   "panel_update_full": "A versão {v} exige transferir de novo a aplicação completa.",

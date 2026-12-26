@@ -19,6 +19,7 @@ répond plus. L'avancement arrive dans update/status.json.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import io
@@ -56,6 +57,7 @@ except ImportError:
 
 # Dossier partagé avec l'hôte (docker-compose.yml) : demande, avancement, présence de l'agent.
 UPDATE_DIR = Path(os.environ.get("BEAMMP_PANEL_UPDATE_DIR", "/app/update"))
+CHECK_EVERY_S = 6 * 3600
 STATUS_STALE_S = 2 * 3600
 
 STATE: dict[str, Any] = {"phase": "idle", "current": VERSION, "version": None, "notes": {},
@@ -181,6 +183,20 @@ async def check() -> dict[str, Any]:
         with _lock:
             STATE.update(phase="error", error=str(err)[:200])
     return public_state()
+
+
+async def check_periodically(interval_s: float = CHECK_EVERY_S) -> None:
+    """Au démarrage puis plusieurs fois par jour : un panel qui tourne des semaines voit les nouvelles versions."""
+    while True:
+        with _lock:
+            before = STATE["phase"]
+        if before not in ("downloading", "ready"):      # installation en cours : ne pas y toucher
+            await check()
+            with _lock:
+                # Coupure réseau passagère : la version déjà annoncée reste proposée.
+                if before == "available" and STATE["phase"] == "error":
+                    STATE.update(phase="available", error="")
+        await asyncio.sleep(interval_s)
 
 
 def public_state() -> dict[str, Any]:

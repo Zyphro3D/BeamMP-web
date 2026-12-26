@@ -6,6 +6,19 @@ dernière entrée de ce fichier.
 
 ## [À venir]
 
+## [3.6.2] — 2026-12-26
+
+### Modifié
+
+- Mise à jour du panel : quand une nouvelle version existe, un avis s'affiche en haut de tous les écrans,
+  avec le bouton d'installation et un lien vers les nouveautés. Le bloc était caché sous les logs, dans
+  « Configuration du serveur » ; il est maintenant en haut de cet écran, avec le bouton « Vérifier ».
+
+### Corrigé
+
+- Le panel cherche les nouvelles versions au démarrage puis toutes les 6 heures. Il ne le faisait qu'au
+  démarrage : un panel allumé depuis des jours ne voyait pas les versions sorties entre-temps.
+
 ## [3.6.1] — 2026-12-26
 
 ### Corrigé
