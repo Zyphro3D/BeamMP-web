@@ -6,6 +6,11 @@ dernière entrée de ce fichier.
 
 ## [À venir]
 
+### Corrigé
+
+- Configuration du serveur : les champs et la palette de couleurs ne dépassent plus du bord de la carte
+  « Le serveur de jeu » sur un écran de 1920 px.
+
 ## [3.6.2] — 2026-12-26
 
 ### Modifié

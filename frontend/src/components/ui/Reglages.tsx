@@ -14,7 +14,7 @@ export function ChampReglage({ nom, aide, htmlFor, haut, cle, children }: {
 }) {
   return (
     <div data-rangee-libre data-reglage={cle} className={`grid gap-x-4 gap-y-1.5 py-2 px-2 -mx-2 rounded-lg grid-cols-1
-                     sm:grid-cols-[minmax(190px,.45fr)_minmax(220px,1fr)]
+                     sm:grid-cols-[minmax(150px,.45fr)_minmax(0,1fr)]
                      ${haut ? 'items-start' : 'items-center'}`}>
       <label htmlFor={htmlFor} className={`min-w-0 ${haut ? 'sm:pt-1.5' : ''}`}>
         <strong className="block text-sm font-medium text-zinc-800 dark:text-zinc-100">{nom}</strong>
