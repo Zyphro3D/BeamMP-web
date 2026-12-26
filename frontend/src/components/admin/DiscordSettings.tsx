@@ -25,7 +25,7 @@ export function DiscordSettingsCard({ instanceId }: { instanceId: string }) {
   const save = async () => {
     setSaving(true); setSaved(false); setError('')
     try {
-      setS(await api.saveDiscordSettings(instanceId, { webhooks: s.webhooks, templates: s.templates }))
+      setS(await api.saveDiscordSettings(instanceId, { webhooks: s.webhooks, templates: s.templates, lang: s.lang }))
       setSaved(true); setTimeout(() => setSaved(false), 2000)
     } catch (e: unknown) { setError(e instanceof Error ? e.message : t('error')) }
     finally { setSaving(false) }
@@ -66,6 +66,14 @@ export function DiscordSettingsCard({ instanceId }: { instanceId: string }) {
 
       <div className="space-y-3">
         <p className="text-xs font-semibold text-zinc-500">{t('discord_texts')}</p>
+        <div className="space-y-1.5">
+          <label htmlFor="discord-lang" className="inline-block text-xs text-zinc-400">{t('discord_lang')}</label>
+          <select id="discord-lang" className="input text-xs sm:w-60 block" value={s.lang}
+                  onChange={ev => setS({ ...s, lang: ev.target.value as DiscordSettings['lang'] })}>
+            <option value="fr">Français</option>
+            <option value="en">English</option>
+          </select>
+        </div>
         <p className="text-xs text-zinc-500">{t('discord_texts_hint')}</p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {events.map(e => (
@@ -76,7 +84,7 @@ export function DiscordSettingsCard({ instanceId }: { instanceId: string }) {
               </label>
               <input id={`discord-msg-${e}`} type="text" className="input text-xs" maxLength={300}
                      value={s.templates[e] ?? ''} onChange={ev => setText(e, ev.target.value)}
-                     placeholder={s.defaults[e].text} />
+                     placeholder={s.defaults[e].texts[s.lang]} />
             </div>
           ))}
         </div>

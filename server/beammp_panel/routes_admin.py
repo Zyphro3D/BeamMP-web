@@ -28,6 +28,7 @@ from . import reglages_panneau
 from .files import (delete_file, list_files, read_text, resolve_within, safe_basename)
 from .install_vars import cle_reglage as cle_reglage_install
 from .install_vars import lister as lister_install
+from .langue import traduire
 from .security import ApiError, hash_password, require_admin, require_auth, require_superadmin, revoke_tokens
 from .web import instance_or_404, int_param, json_body, ok, require_str
 
@@ -241,7 +242,10 @@ def _scan_consistency(inst) -> dict:
 async def consistency(request: Request):
     require_auth(request)
     inst = instance_or_404(request.path_params["instanceId"])
-    return ok(await run_in_threadpool(_scan_consistency, inst))
+    rapport = await run_in_threadpool(_scan_consistency, inst)
+    for probleme in rapport["issues"]:
+        probleme["description"] = traduire(probleme["description"])
+    return ok(rapport)
 
 
 def _mod_for_fix(inst, meta: dict) -> dict:
@@ -702,7 +706,10 @@ async def backup_verify(request: Request):
     nom = safe_basename(request.path_params["name"])
     if not nom:
         raise ApiError(400, "Nom d'archive invalide")
-    return ok(await run_in_threadpool(backup.verifier, nom))
+    bilan = await run_in_threadpool(backup.verifier, nom)
+    if "raison" in bilan:
+        bilan["raison"] = traduire(bilan["raison"])
+    return ok(bilan)
 
 
 async def backup_restore(request: Request):

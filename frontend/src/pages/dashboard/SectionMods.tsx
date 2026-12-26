@@ -121,7 +121,7 @@ export function SectionMods({ instanceId, mods, vehicles, onRefresh, loading, on
             {filteredVehicles.length === 0 ? (
               <div className="card p-6 text-center text-zinc-700 text-sm">{t('no_vehicle')}</div>
             ) : (
-              <div className="grid-cartes [--min:190px]">
+              <div className="grid-cartes [--min:220px]">
                 {filteredVehicles.map(mod => (
                   <ModCard key={mod.id} instanceId={instanceId} mod={mod} onToggle={() => toggle(mod.id)} onDelete={() => remove(mod.id)} onRefresh={onRefresh} />
                 ))}
@@ -139,7 +139,7 @@ export function SectionMods({ instanceId, mods, vehicles, onRefresh, loading, on
             {filteredMods.length === 0 ? (
               <div className="card p-6 text-center text-zinc-700 text-sm">{t('no_mod')}</div>
             ) : (
-              <div className="grid-cartes [--min:190px]">
+              <div className="grid-cartes [--min:220px]">
                 {filteredMods.map(mod => (
                   <ModCard key={mod.id} instanceId={instanceId} mod={mod} onToggle={() => toggle(mod.id)} onDelete={() => remove(mod.id)} onRefresh={onRefresh} />
                 ))}

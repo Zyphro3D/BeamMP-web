@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Image as ImageIcon, Package, Trash2, Upload, X } from 'lucide-react'
 import { api } from '../../lib/api'
 import { useI18n } from '../../context/I18nContext'
+import { taille } from '../../lib/taille'
 
 interface UploadItem {
   file: File
@@ -20,12 +21,10 @@ interface UploadItem {
 // useModUpload (voir ce hook) car chaque item porte son propre état
 // concurrent, pas un flag d'upload partagé.
 export function SectionUpload({ instanceId, onRefresh }: { instanceId: string; onRefresh: () => void }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const [dragging, setDragging] = useState(false)
   const [queue, setQueue] = useState<UploadItem[]>([])
   const inputRef = useRef<HTMLInputElement>(null)
-
-  const humanSize = (b: number) => b > 1e6 ? `${(b/1e6).toFixed(1)} Mo` : `${Math.round(b/1024)} Ko`
 
   const update = (idx: number, patch: Partial<UploadItem>) =>
     setQueue(q => q.map((x, i) => i === idx ? { ...x, ...patch } : x))
@@ -137,7 +136,7 @@ export function SectionUpload({ instanceId, onRefresh }: { instanceId: string; o
                   item.status === 'uploading' ? 'text-accent' : 'text-zinc-500'
                 } />
                 <span className="text-xs font-mono text-zinc-500 truncate flex-1">{item.file.name}</span>
-                <span className="text-[10px] text-zinc-600 shrink-0">{humanSize(item.file.size)}</span>
+                <span className="text-[10px] text-zinc-600 shrink-0">{taille(item.file.size, lang)}</span>
               </div>
 
               {item.status === 'pending' && (

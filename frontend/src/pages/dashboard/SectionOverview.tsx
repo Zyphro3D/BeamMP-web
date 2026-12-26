@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, Clock, Map as MapIcon, Package, Power, Users } from 'lucide-react'
 import { api, type Overview, type OverviewServer } from '../../lib/api'
 import { useI18n } from '../../context/I18nContext'
+import { texteAlerte } from '../../lib/alerte'
 import { formatUptimeMs } from '../../lib/format'
 import { Bandeau } from '../../components/ui/Bandeau'
 import type { AdminSection } from '../../lib/sections'
@@ -72,7 +73,7 @@ function CarteServeur({ s, onOuvrir, onRedemarrer, enCours }: {
 
       {/* Chaque alerte dit ce qui se passe et le geste qui répare : la même phrase qu'ailleurs. */}
       {s.alerts.map(a => (
-        <Bandeau key={a.type} message={`${a.hint} (${a.message})`} />
+        <Bandeau key={a.type} message={texteAlerte(a, t)} />
       ))}
 
       <div className="flex flex-wrap gap-2 mt-auto pt-1">

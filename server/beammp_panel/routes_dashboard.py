@@ -430,8 +430,8 @@ async def maps_activate(request: Request):
         elif len(levels) == 1:
             map_id = levels[0]                 # absent ou faux en base : repris du zip
         elif len(levels) > 1:
-            return JSONResponse({"error": "Cette carte contient plusieurs niveaux : choisis celui à charger.",
-                                 "levels": levels}, status_code=409)
+            return ok({"error": "Cette carte contient plusieurs niveaux : choisis celui à charger.",
+                       "levels": levels}, 409)
         else:
             raise ApiError(400, "Aucun niveau (dossier levels/) trouvé dans le zip de cette carte")
     previous = db().one("SELECT name FROM mods WHERE instance_id = ? AND type = 'map' AND active = 1 LIMIT 1", [inst.id])

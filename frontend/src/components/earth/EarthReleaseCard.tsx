@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ArrowUpCircle, History, RefreshCw, RotateCcw, Tag } from 'lucide-react'
 import { api, type EarthRelease } from '../../lib/api'
 import { useI18n } from '../../context/I18nContext'
+import { unite } from '../../lib/taille'
 
 interface Props {
   instanceId: string
@@ -13,7 +14,7 @@ interface Props {
 
 /** Version du mod et du plugin BeamNG.Earth, mise à jour depuis les releases du fork, retour arrière. */
 export function EarthReleaseCard({ instanceId, canRestart, restarting, onRestart, onChanged }: Props) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const [rel, setRel]       = useState<EarthRelease | null>(null)
   const [busy, setBusy]     = useState('')
   const [error, setError]   = useState('')
@@ -59,7 +60,7 @@ export function EarthReleaseCard({ instanceId, canRestart, restarting, onRestart
                 `${t('earth_version_install_confirm')} ${rel.installed} → ${rel.latest}`)}>
               <ArrowUpCircle size={13} />
               {busy === 'install' ? t('updating') : `${t('install_update')} ${rel.latest}`}
-              {rel.size ? <span className="opacity-70">({Math.round(rel.size / 1048576)} Mo)</span> : null}
+              {rel.size ? <span className="opacity-70">({Math.round(rel.size / 1048576)} {unite('M', lang)})</span> : null}
             </button>
           ) : rel.latest && rel.installed === rel.latest && (
             <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('up_to_date')}</p>

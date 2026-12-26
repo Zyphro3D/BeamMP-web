@@ -721,5 +721,18 @@
   "console_sans_fin_aide": "Lascia vuoto per un blocco senza fine.",
   "console_debloquer": "Sbloccare",
   "console_bannis_illisibles": "Il plugin non è riuscito a leggere l'elenco dei blocchi e mantiene il precedente.",
-  "beammp_username": "Nome utente BeamMP"
+  "beammp_username": "Nome utente BeamMP",
+  "alerte_auth_key_missing": "AuthKey mancante: BeamMP-Server non si avvia. Crei una chiave su https://accounts.beammp.com/app/keymaster, la inserisca in ServerConfig.toml (riga AuthKey) e riavvii il server.",
+  "alerte_auth_key_invalid": "AuthKey non valida o scaduta: il server non compare nell'elenco ufficiale BeamMP (la connessione diretta resta possibile). Generi una nuova chiave su https://accounts.beammp.com/app/keymaster e la inserisca in Configurazione.",
+  "backup_count_one": "{n} archivio",
+  "discord_lang": "Lingua dei messaggi (tutti i server)",
+  "audit_a_greffon_pose": "Plugin di moderazione installato",
+  "audit_a_console_message": "Messaggio inviato in gioco",
+  "audit_a_joueur_bloque": "Giocatore bloccato",
+  "audit_a_joueur_debloque": "Giocatore sbloccato",
+  "audit_a_joueur_expulse": "Giocatore espulso",
+  "audit_a_reglage_panneau": "Impostazione del pannello modificata",
+  "audit_a_sauvegarde_creee": "Backup creato",
+  "audit_a_sauvegarde_restauree": "Backup ripristinato",
+  "unit_power": "CV"
 }

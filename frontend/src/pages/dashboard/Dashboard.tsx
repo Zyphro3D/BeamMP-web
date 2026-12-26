@@ -9,6 +9,7 @@ import { ErrorBanner } from '../../components/ui/ErrorBanner'
 import { PanelUpdateCard } from '../../components/admin/AppControls'
 import { getStoredUser } from '../../lib/auth'
 import { useI18n } from '../../context/I18nContext'
+import { texteAlerte } from '../../lib/alerte'
 import { SectionDashboard } from './SectionDashboard'
 import { SectionMods } from './SectionMods'
 import { SectionMaps } from './SectionMaps'
@@ -190,7 +191,7 @@ export function Dashboard() {
           {alerts.filter(a => !dismissedAlerts.has(a.type)).map(a => (
             <div className="mb-4" key={a.type}>
               <ErrorBanner
-                message={`${a.hint} (${a.message})`}
+                message={texteAlerte(a, t)}
                 onDismiss={() => setDismissedAlerts(prev => new Set(prev).add(a.type))}
               />
             </div>

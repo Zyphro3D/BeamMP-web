@@ -721,5 +721,18 @@
   "console_sans_fin_aide": "Zostaw puste, aby blokada nie miała końca.",
   "console_debloquer": "Odblokuj",
   "console_bannis_illisibles": "Wtyczka nie mogła odczytać listy blokad i zachowuje poprzednią.",
-  "beammp_username": "Nazwa użytkownika BeamMP"
+  "beammp_username": "Nazwa użytkownika BeamMP",
+  "alerte_auth_key_missing": "Brak klucza AuthKey: BeamMP-Server nie uruchomi się. Utwórz klucz na https://accounts.beammp.com/app/keymaster, wpisz go w ServerConfig.toml (wiersz AuthKey) i uruchom serwer ponownie.",
+  "alerte_auth_key_invalid": "Klucz AuthKey jest nieprawidłowy lub wygasł: serwer nie pojawia się na oficjalnej liście BeamMP (połączenie bezpośrednie nadal działa). Wygeneruj nowy klucz na https://accounts.beammp.com/app/keymaster i wpisz go w Konfiguracji.",
+  "backup_count_one": "Archiwa: {n}",
+  "discord_lang": "Język wiadomości (wszystkie serwery)",
+  "audit_a_greffon_pose": "Zainstalowano wtyczkę moderacji",
+  "audit_a_console_message": "Wysłano wiadomość do gry",
+  "audit_a_joueur_bloque": "Zablokowano gracza",
+  "audit_a_joueur_debloque": "Odblokowano gracza",
+  "audit_a_joueur_expulse": "Wyrzucono gracza",
+  "audit_a_reglage_panneau": "Zmieniono ustawienie panelu",
+  "audit_a_sauvegarde_creee": "Utworzono kopię zapasową",
+  "audit_a_sauvegarde_restauree": "Przywrócono kopię zapasową",
+  "unit_power": "KM"
 }

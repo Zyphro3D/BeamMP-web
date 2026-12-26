@@ -27,7 +27,7 @@ async def put_discord(request: Request):
     if not isinstance(webhooks, dict) or not isinstance(templates, dict):
         raise ApiError(400, "webhooks et templates doivent être des objets")
     try:
-        discord.save_settings(inst, webhooks, templates)
+        discord.save_settings(inst, webhooks, templates, body.get("lang"))
     except ValueError as err:
         raise ApiError(400, str(err))
     return ok(discord.get_settings(inst))

@@ -214,7 +214,7 @@
   "retry": "Retry",
   "uploaded": "✓ Uploaded",
   "active_map_label": "Active map",
-  "page_title_mods": "Gestion des mods",
+  "page_title_mods": "Mod management",
   "new_line": "↵ new line",
   "nav_import": "Scan and import",
   "import_title": "Scan & Import",
@@ -720,5 +720,18 @@
   "console_sans_fin": "no end date",
   "console_sans_fin_aide": "Leave empty for a ban with no end date.",
   "console_debloquer": "Unban",
-  "console_bannis_illisibles": "The plugin could not read the ban list and is keeping the previous one."
+  "console_bannis_illisibles": "The plugin could not read the ban list and is keeping the previous one.",
+  "alerte_auth_key_missing": "No AuthKey: BeamMP-Server refuses to start. Create a key at https://accounts.beammp.com/app/keymaster, put it in ServerConfig.toml (AuthKey line) and restart the server.",
+  "alerte_auth_key_invalid": "Invalid or expired AuthKey: the server does not appear in the official BeamMP list (direct connect still works). Generate a new key at https://accounts.beammp.com/app/keymaster, then enter it in Configuration.",
+  "backup_count_one": "{n} archive",
+  "discord_lang": "Message language (all servers)",
+  "audit_a_greffon_pose": "Moderation plugin installed",
+  "audit_a_console_message": "Message sent in game",
+  "audit_a_joueur_bloque": "Player banned",
+  "audit_a_joueur_debloque": "Player unbanned",
+  "audit_a_joueur_expulse": "Player kicked",
+  "audit_a_reglage_panneau": "Panel setting changed",
+  "audit_a_sauvegarde_creee": "Backup created",
+  "audit_a_sauvegarde_restauree": "Backup restored",
+  "unit_power": "hp"
 }

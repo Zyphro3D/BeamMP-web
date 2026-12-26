@@ -4,12 +4,23 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/).
 `X-BeamMP-Panel-Version` (header HTTP sur chaque réponse API) reflète la
 dernière entrée de ce fichier.
 
-## [À venir]
+## [3.6.3] — 2026-12-26
+
+### Ajouté
+
+- Discord : la langue des messages publiés (français ou anglais) se choisit dans « Configuration du
+  serveur ». Elle reste le français tant que vous n'y touchez pas ; vos textes personnalisés ne changent pas.
 
 ### Corrigé
 
+- Panel dans une autre langue que le français : les messages d'erreur, l'écran « Installation », l'ajout
+  d'un serveur, le contrôle de cohérence et la vérification des sauvegardes restaient en français. Ils
+  s'affichent en anglais. Les alertes de clé AuthKey, le journal d'audit, les tailles (MB, GB) et les
+  puissances (hp, PS…) suivent la langue choisie.
+- Mods : l'interrupteur et les boutons des cartes ne sont plus coupés sur le bord droit.
 - Configuration du serveur : les champs et la palette de couleurs ne dépassent plus du bord de la carte
   « Le serveur de jeu » sur un écran de 1920 px.
+- Sauvegarde : « 1 archive » s'écrit au singulier.
 
 ## [3.6.2] — 2026-12-26
 

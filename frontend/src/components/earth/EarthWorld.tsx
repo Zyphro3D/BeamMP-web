@@ -1,16 +1,17 @@
 import { useRef, useState } from 'react'
 import { Database, Package, RefreshCw, Trash2, Upload } from 'lucide-react'
 import { api, type EarthOverview, type EarthPack } from '../../lib/api'
-import { useI18n } from '../../context/I18nContext'
+import { useI18n, type Lang } from '../../context/I18nContext'
+import { unite } from '../../lib/taille'
 import { EarthHelperCard } from './EarthHelperCard'
 
 // Au-delà de 100 Mo, un envoi par un domaine derrière le proxy Cloudflare échoue : on le dit avant d'envoyer.
 const PROXY_LIMIT = 100 * 1024 * 1024
 
-function size(bytes: number): string {
-  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} Go`
-  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} Mo`
-  return `${Math.max(1, Math.round(bytes / 1024))} Ko`
+function size(bytes: number, lang: Lang): string {
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} ${unite('G', lang)}`
+  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} ${unite('M', lang)}`
+  return `${Math.max(1, Math.round(bytes / 1024))} ${unite('K', lang)}`
 }
 
 function area(p: EarthPack): string {
@@ -27,7 +28,7 @@ interface Props {
 
 /** Stock partagé (state.json) et packs compilés (bake/*.bnge) du plugin BeamNG.Earth. */
 export function EarthWorld({ instanceId, data, onChanged }: Props) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const [busy, setBusy]   = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -75,7 +76,7 @@ export function EarthWorld({ instanceId, data, onChanged }: Props) {
         {state ? (
           <>
             <div className="flex items-baseline justify-between text-sm">
-              <span>{mb != null ? `${mb.toFixed(1)} Mo` : '—'} <span className="text-xs text-zinc-500">/ {cap} Mo</span></span>
+              <span>{mb != null ? `${mb.toFixed(1)} ${unite('M', lang)}` : '—'} <span className="text-xs text-zinc-500">/ {cap} {unite('M', lang)}</span></span>
               <span className="text-xs text-zinc-500">{state.store.items ?? 0} {t('earth_store_items')}</span>
             </div>
             {pct != null && (
@@ -113,7 +114,7 @@ export function EarthWorld({ instanceId, data, onChanged }: Props) {
                   <p className="text-sm truncate">{p.name}</p>
                   {p.valid ? (
                     <p className="text-[11px] text-zinc-500">
-                      {size(p.size)} · {p.items} {t('earth_store_items')} · {area(p)}
+                      {size(p.size, lang)} · {p.items} {t('earth_store_items')} · {area(p)}
                       {p.meta?.made && <> · {p.meta.made.slice(0, 10)}</>}
                     </p>
                   ) : <p className="text-[11px] text-accent">{p.error}</p>}

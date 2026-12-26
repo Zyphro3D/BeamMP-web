@@ -10,6 +10,8 @@ async function request<T>(
     ...(options.body && !(options.body instanceof FormData)
       ? { 'Content-Type': 'application/json' }
       : {}),
+    // Le serveur écrit ses messages d'erreur dans cette langue.
+    'Accept-Language': document.documentElement.lang,
     ...(options.headers as Record<string, string> ?? {}),
   }
   const res = await fetch(`${BASE}${path}`, {
@@ -22,7 +24,7 @@ async function request<T>(
   if (res.status === 401 && !path.includes('/auth/login')) {
     clearAuth()
     window.location.href = '/login'
-    throw new Error('Session expirée')
+    throw new Error('401')   // la page part vers la connexion : ce texte ne se lit pas
   }
 
   if (!res.ok) {
@@ -282,7 +284,7 @@ export const api = {
 
   // Per-instance — Discord (superadmin)
   discordSettings: (instanceId: string) => request<DiscordSettings>(`${i(instanceId)}/discord`),
-  saveDiscordSettings: (instanceId: string, data: Pick<DiscordSettings, 'webhooks' | 'templates'>) =>
+  saveDiscordSettings: (instanceId: string, data: Pick<DiscordSettings, 'webhooks' | 'templates' | 'lang'>) =>
     request<DiscordSettings>(`${i(instanceId)}/discord`, { method: 'PUT', body: JSON.stringify(data) }),
   testDiscordWebhook: (instanceId: string, url: string) =>
     request<{ ok: boolean; error: string }>(`${i(instanceId)}/discord/test`, { method: 'POST', body: JSON.stringify({ url }) }),
@@ -701,8 +703,9 @@ export type DiscordChannel = 'url' | 'restart' | 'players' | 'mods'
 export interface DiscordSettings {
   webhooks: Record<DiscordChannel, string>
   envFallback: Record<DiscordChannel, boolean>
+  lang: 'fr' | 'en'   // langue des messages publiés, la même pour tous les serveurs
   templates: Record<string, string>
-  defaults: Record<string, { text: string; vars: string[]; channel: Exclude<DiscordChannel, 'url'> }>
+  defaults: Record<string, { texts: Record<'fr' | 'en', string>; vars: string[]; channel: Exclude<DiscordChannel, 'url'> }>
 }
 
 export interface PanelUpdate {

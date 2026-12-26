@@ -22,7 +22,7 @@ export function ModMetaBadges({ metadata, variant = 'card' }: {
     }
 
     const powerRange = v.powerMin !== undefined && v.powerMax !== undefined
-      ? (v.powerMin === v.powerMax ? `${Math.round(v.powerMin)} ch` : `${Math.round(v.powerMin)}–${Math.round(v.powerMax)} ch`)
+      ? (v.powerMin === v.powerMax ? `${Math.round(v.powerMin)} ${t('unit_power')}` : `${Math.round(v.powerMin)}–${Math.round(v.powerMax)} ${t('unit_power')}`)
       : null
     const offRoadRange = v.offRoadScoreMin !== undefined && v.offRoadScoreMax !== undefined
       ? (v.offRoadScoreMin === v.offRoadScoreMax ? `${v.offRoadScoreMin}` : `${v.offRoadScoreMin}–${v.offRoadScoreMax}`)

@@ -24,6 +24,7 @@ from . import (VERSION, appmode, audit, backup, library, logwatch, modstate, pan
                updater)
 from . import config as C
 from .db import db, init_db, now_iso
+from .langue import LangueMiddleware, traduire
 from .security import ApiError, hash_password
 
 log = logging.getLogger("beammp_panel")
@@ -145,7 +146,7 @@ def default_frontend_dir() -> str:
 
 
 async def api_error(request: Request, exc: ApiError):
-    return JSONResponse({"error": exc.message}, status_code=exc.status)
+    return JSONResponse({"error": traduire(exc.message)}, status_code=exc.status)
 
 
 async def http_error(request: Request, exc: HTTPException):
@@ -286,7 +287,7 @@ def create_app(*, start_watchers: bool = True, frontend_dir: str | None = None) 
         Route("/{path:path}", spa),
     ]
 
-    middleware = [Middleware(HeadersMiddleware)]
+    middleware = [Middleware(HeadersMiddleware), Middleware(LangueMiddleware)]
     if C.config.allowed_origin:
         middleware.append(Middleware(CORSMiddleware, allow_origins=[C.config.allowed_origin],
                                      allow_credentials=True, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Download, HardDriveDownload, Plus, ShieldCheck } from 'lucide-react'
 import { api, type Backup, type BackupCheck } from '../../lib/api'
 import { useI18n } from '../../context/I18nContext'
+import { taille } from '../../lib/taille'
 import { useToast } from '../../context/ToastContext'
 import { Bandeau } from '../../components/ui/Bandeau'
 
@@ -9,9 +10,6 @@ import { Bandeau } from '../../components/ui/Bandeau'
    descriptions, les images et les statistiques partent avec elle.
    Deux promesses tenues côté serveur et dites ici : une archive est **vérifiée** avant d'être
    restaurée, et une **copie de sécurité** est prise juste avant la restauration. */
-
-const poids = (o: number) =>
-  o >= 1e9 ? `${(o / 1e9).toFixed(2)} Go` : o >= 1e6 ? `${(o / 1e6).toFixed(1)} Mo` : `${Math.round(o / 1024)} Ko`
 
 export function SectionSauvegarde() {
   const { t, lang } = useI18n()
@@ -61,7 +59,7 @@ export function SectionSauvegarde() {
           disabled={!!enCours} className="btn-accent disabled:opacity-40">
           <Plus size={14} /> {enCours === 'nouvelle' ? t('backup_creating') : t('backup_create')}
         </button>
-        <span className="text-xs text-zinc-500">{t('backup_count').replace('{n}', String(items.length))}</span>
+        <span className="text-xs text-zinc-500">{t(new Intl.PluralRules(lang).select(items.length) === 'one' ? 'backup_count_one' : 'backup_count').replace('{n}', String(items.length))}</span>
       </div>
 
       <div className="card divide-y divide-surface-border">
@@ -73,7 +71,7 @@ export function SectionSauvegarde() {
             <div key={a.name} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
               <span className="flex-1 min-w-[220px]">
                 <b className="block text-sm font-medium text-zinc-900 dark:text-zinc-100">{quand(a.at)}</b>
-                <small className="block text-[11.5px] text-zinc-500 font-mono truncate">{a.name} · {poids(a.size)}</small>
+                <small className="block text-[11.5px] text-zinc-500 font-mono truncate">{a.name} · {taille(a.size, lang)}</small>
                 {bilan && (
                   <small className={`block text-[11.5px] ${bilan.ok ? 'text-zinc-500' : 'text-accent'}`}>
                     {bilan.ok

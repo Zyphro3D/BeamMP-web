@@ -721,5 +721,18 @@
   "console_sans_fin_aide": "Оставьте пустым для блокировки без срока.",
   "console_debloquer": "Разблокировать",
   "console_bannis_illisibles": "Плагин не смог прочитать список блокировок и сохраняет предыдущий.",
-  "beammp_username": "Имя пользователя BeamMP"
+  "beammp_username": "Имя пользователя BeamMP",
+  "alerte_auth_key_missing": "Нет ключа AuthKey: BeamMP-Server не запускается. Создайте ключ на https://accounts.beammp.com/app/keymaster, укажите его в ServerConfig.toml (строка AuthKey) и перезапустите сервер.",
+  "alerte_auth_key_invalid": "Ключ AuthKey недействителен или истёк: сервера нет в официальном списке BeamMP (прямое подключение работает). Создайте новый ключ на https://accounts.beammp.com/app/keymaster и укажите его в разделе «Конфигурация».",
+  "backup_count_one": "Архивов: {n}",
+  "discord_lang": "Язык сообщений (все серверы)",
+  "audit_a_greffon_pose": "Плагин модерации установлен",
+  "audit_a_console_message": "Сообщение отправлено в игру",
+  "audit_a_joueur_bloque": "Игрок заблокирован",
+  "audit_a_joueur_debloque": "Игрок разблокирован",
+  "audit_a_joueur_expulse": "Игрок исключён",
+  "audit_a_reglage_panneau": "Настройка панели изменена",
+  "audit_a_sauvegarde_creee": "Резервная копия создана",
+  "audit_a_sauvegarde_restauree": "Резервная копия восстановлена",
+  "unit_power": "л.с."
 }

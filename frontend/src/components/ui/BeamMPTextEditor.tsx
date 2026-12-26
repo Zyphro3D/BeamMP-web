@@ -23,9 +23,9 @@ const COLORS: { code: string; hex: string; nameKey: string }[] = [
 ]
 
 const FORMATS = [
-  { code: 'l', label: 'G',  titleKey: 'fmt_bold',      className: 'font-bold' },
+  { code: 'l', label: 'B',  titleKey: 'fmt_bold',      className: 'font-bold' },
   { code: 'o', label: 'I',  titleKey: 'fmt_italic',    className: 'italic' },
-  { code: 'n', label: 'S',  titleKey: 'fmt_underline', className: 'underline' },
+  { code: 'n', label: 'U',  titleKey: 'fmt_underline', className: 'underline' },
   { code: 'm', label: '~~', titleKey: 'fmt_strike',    className: 'line-through' },
   { code: 'r', label: '↺',  titleKey: 'fmt_reset',     className: '' },
 ]

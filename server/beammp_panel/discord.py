@@ -22,6 +22,7 @@ from . import config as C
 from .config import InstanceConfig
 from .db import db, now_iso
 from .files import resolve_within
+from .langue import DISCORD, en_anglais
 
 log = logging.getLogger("beammp_panel.discord")
 
@@ -48,7 +49,8 @@ EVENTS: dict[str, tuple[str, str, tuple[str, ...], bool]] = {
 }
 
 MAX_TEMPLATE_LEN = 300
-GLOBAL = "*"   # instance_id des réglages communs à tous les serveurs (textes)
+GLOBAL = "*"   # instance_id des réglages communs à tous les serveurs (textes, langue)
+LANGS = ("fr", "en")   # langue des messages publiés ; sans choix, le français, comme avant la 3.6.3
 
 
 # ── Réglages ──────────────────────────────────────────────────
@@ -61,6 +63,20 @@ def _settings(instance_id: str) -> dict[str, str]:
     return {r["key"]: r["value"] for r in rows}
 
 
+def _lang() -> str:
+    return _settings(GLOBAL).get("lang", LANGS[0])
+
+
+def _tr(text: str, lang: str) -> str:
+    return text if lang == "fr" else en_anglais(text, DISCORD)
+
+
+def _tr_line(line: str, lang: str) -> str:
+    """Une ligne « -# a · b » se traduit morceau par morceau ; un nom de carte ou de joueur reste tel quel."""
+    prefix = "-# " if line.startswith("-# ") else ""
+    return prefix + " · ".join(_tr(part, lang) for part in line.removeprefix(prefix).split(" · "))
+
+
 def get_settings(inst: InstanceConfig) -> dict[str, Any]:
     own, shared = _settings(inst.id), _settings(GLOBAL)
     d = C.config.discord
@@ -69,8 +85,9 @@ def get_settings(inst: InstanceConfig) -> dict[str, Any]:
         "webhooks": {k: own.get(f"webhook_{k}", "") for k in ("url", *CHANNELS)},
         # Le .env n'est jamais renvoyé : on dit seulement s'il fournit un repli.
         "envFallback": {k: bool(v) for k, v in env_hooks.items()},
+        "lang": shared.get("lang", LANGS[0]),
         "templates": {e: shared.get(f"msg_{e}", "") for e in EVENTS},
-        "defaults": {e: {"text": t, "vars": list(v), "channel": ch} for e, (ch, t, v, _) in EVENTS.items()},
+        "defaults": {e: {"texts": {lang: _tr(t, lang) for lang in LANGS}, "vars": list(v), "channel": ch} for e, (ch, t, v, _) in EVENTS.items()},
     }
 
 
@@ -78,8 +95,12 @@ def valid_webhook(url: str) -> bool:
     return url.startswith(WEBHOOK_PREFIXES) and len(url) < 300 and not re.search(r"[\s?#]", url)
 
 
-def save_settings(inst: InstanceConfig, webhooks: dict[str, Any], templates: dict[str, Any]) -> None:
+def save_settings(inst: InstanceConfig, webhooks: dict[str, Any], templates: dict[str, Any], lang: Any = None) -> None:
     rows: list[tuple[str, str, str]] = []
+    if lang is not None:      # absent : le choix déjà fait est gardé
+        if lang not in LANGS:
+            raise ValueError(f"Langue des messages inconnue : {lang}")
+        rows.append((GLOBAL, "lang", lang))
     for key in ("url", *CHANNELS):
         value = str(webhooks.get(key) or "").strip()
         if value and not valid_webhook(value):
@@ -131,7 +152,7 @@ def _render(event: str, values: dict[str, str]) -> str:
     """Texte personnalisé (ou par défaut) avec ses variables. Simple remplacement de
     {nom} : pas de str.format, qui laisserait un texte d'admin lire des attributs."""
     custom = _settings(GLOBAL).get(f"msg_{event}", "")
-    text = custom or EVENTS[event][1]
+    text = custom or _tr(EVENTS[event][1], _lang())
     return re.sub(r"\{(\w+)\}", lambda m: values.get(m.group(1), m.group(0)), text)
 
 
@@ -170,10 +191,13 @@ def _context(inst: InstanceConfig) -> tuple[int, str]:
 # ── Envoi ─────────────────────────────────────────────────────
 
 def _embed(inst: InstanceConfig, event: str, values: dict[str, str], lines: list[str], color: int) -> dict[str, Any]:
+    lang = _lang()
     values = {"server": md_escape(inst.name), **values}
+    # Valeurs composées par le panel ; les autres sont des noms, laissés tels quels.
+    values |= {k: _tr(values[k], lang) for k in ("rank", "type", "size", "old") if k in values}
     head = _render(event, values)
     embed: dict[str, Any] = {"author": {"name": inst.name[:256]}, "color": color, "timestamp": now_iso()}
-    body = [line for line in lines if line]
+    body = [_tr_line(line, lang) for line in lines if line]
     if EVENTS[event][3]:
         embed["title"] = head[:256]
     else:
@@ -237,7 +261,7 @@ async def test_webhook(url: str) -> tuple[bool, str]:
     if not valid_webhook(url):
         return False, "Adresse de webhook invalide"
     embed = {"author": {"name": "BeamMP Panel"}, "color": GREEN_OK, "timestamp": now_iso(),
-             "description": "✅ Message d'essai : ce salon recevra les notifications du panel."}
+             "description": _tr("✅ Message d'essai : ce salon recevra les notifications du panel.", _lang())}
     payload = {"username": "BeamMP Panel", "allowed_mentions": {"parse": []}, "embeds": [embed]}
     try:
         async with httpx.AsyncClient(timeout=5) as client:

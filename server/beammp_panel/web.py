@@ -10,11 +10,12 @@ from starlette.responses import JSONResponse
 
 from . import config as C
 from .config import InstanceConfig
+from .langue import traduire_reponse
 from .security import ApiError
 
 
 def ok(data: Any, status: int = 200) -> JSONResponse:
-    return JSONResponse(data, status_code=status)
+    return JSONResponse(traduire_reponse(data), status_code=status)
 
 
 MAX_JSON_BYTES = 1024 * 1024

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Archive, ArchiveRestore, HardDrive, Plus, Search, Trash2 } from 'lucide-react'
 import { api, type LibraryItem } from '../../lib/api'
 import { useI18n } from '../../context/I18nContext'
+import { taille } from '../../lib/taille'
 import { useToast } from '../../context/ToastContext'
 import { Bandeau } from '../../components/ui/Bandeau'
 
@@ -9,15 +10,12 @@ import { Bandeau } from '../../components/ui/Bandeau'
    manquait — le poids total, le poids de chacun, qui s'en sert, ceux dont plus personne ne se
    sert, le tri par taille, le ménage en lot, et **ranger plutôt que supprimer**. */
 
-const poids = (o: number) =>
-  o >= 1e9 ? `${(o / 1e9).toFixed(2)} Go` : o >= 1e6 ? `${(o / 1e6).toFixed(1)} Mo` : `${Math.round(o / 1024)} Ko`
-
 type Tri = 'taille' | 'nom' | 'usage'
 
 export function SectionBibliotheque({ instanceId, onRefresh }: {
   instanceId: string; onRefresh: () => void
 }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const { toast } = useToast()
   const [items, setItems] = useState<LibraryItem[] | null>(null)
   const [archives, setArchives] = useState<{ filename: string; size: number }[]>([])
@@ -115,10 +113,10 @@ export function SectionBibliotheque({ instanceId, onRefresh }: {
       {erreur && <Bandeau message={erreur} />}
 
       <div className="grid-fluide [--min:200px]">
-        <Tuile libelle={t('library_total')} valeur={String(totaux.nombre)} detail={poids(totaux.poids)} />
+        <Tuile libelle={t('library_total')} valeur={String(totaux.nombre)} detail={taille(totaux.poids, lang)} />
         <Tuile libelle={t('library_unused_count')} valeur={String(totaux.orphelins)}
-               detail={totaux.orphelins ? t('library_unused_weight').replace('{p}', poids(totaux.poidsOrphelins)) : t('library_nothing_to_clean')} />
-        <Tuile libelle={t('library_archived_title')} valeur={String(archives.length)} detail={poids(totaux.poidsArchive)} />
+               detail={totaux.orphelins ? t('library_unused_weight').replace('{p}', taille(totaux.poidsOrphelins, lang)) : t('library_nothing_to_clean')} />
+        <Tuile libelle={t('library_archived_title')} valeur={String(archives.length)} detail={taille(totaux.poidsArchive, lang)} />
       </div>
 
       <div className="card p-3 flex flex-wrap items-center gap-2">
@@ -175,7 +173,7 @@ export function SectionBibliotheque({ instanceId, onRefresh }: {
               <span className="flex-1 min-w-0">
                 <b className="block text-sm font-medium truncate text-zinc-900 dark:text-zinc-100">{x.name}</b>
                 <small className="block text-[11.5px] text-zinc-500 truncate">
-                  {x.filename} · {poids(x.size)} · {inutilise
+                  {x.filename} · {taille(x.size, lang)} · {inutilise
                     ? t('library_unused')
                     : `${t('library_used_by')} ${x.servers.map(s => s.name).join(', ')}`}
                   {x.archived.length > 0 && ` · ${t('library_archived')} ${x.archived.join(', ')}`}
@@ -205,7 +203,7 @@ export function SectionBibliotheque({ instanceId, onRefresh }: {
                 <Archive size={15} className="text-zinc-500 shrink-0" aria-hidden />
                 <span className="flex-1 min-w-0">
                   <b className="block text-sm truncate text-zinc-900 dark:text-zinc-100">{a.filename}</b>
-                  <small className="block text-[11.5px] text-zinc-500">{poids(a.size)}</small>
+                  <small className="block text-[11.5px] text-zinc-500">{taille(a.size, lang)}</small>
                 </span>
                 <button onClick={() => restaurer(a.filename)} disabled={enCours}
                   className="cible inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-sm border border-surface-border

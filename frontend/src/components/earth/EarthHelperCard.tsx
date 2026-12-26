@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Cpu } from 'lucide-react'
 import { api, type EarthHelper } from '../../lib/api'
 import { useI18n } from '../../context/I18nContext'
+import { unite } from '../../lib/taille'
 import { Toggle } from '../ui/Toggle'
 import { formatUptimeMs } from '../../lib/format'
 
@@ -14,7 +15,7 @@ interface Props {
 
 /** Assistant de partage : allumé ou éteint par helper.json, état lu dans helper-state.json (superviseur sur l'hôte). */
 export function EarthHelperCard({ instanceId, helper, modVersion, onChanged }: Props) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const [busy, setBusy]   = useState(false)
   const [error, setError] = useState('')
   const st = helper.state
@@ -52,8 +53,8 @@ export function EarthHelperCard({ instanceId, helper, modVersion, onChanged }: P
           {st?.running && (
             <p className="text-xs text-zinc-500">
               {st.since && <>{t('uptime')} {formatUptimeMs((now - st.since) * 1000)} · </>}
-              {t('earth_helper_ram')} {st.rssMb != null ? `${Math.round(st.rssMb)} Mo` : '—'}
-              {st.cacheMb != null && <> · {t('earth_helper_cache')} {(st.cacheMb / 1024).toFixed(1)} Go</>}
+              {t('earth_helper_ram')} {st.rssMb != null ? `${Math.round(st.rssMb)} ${unite('M', lang)}` : '—'}
+              {st.cacheMb != null && <> · {t('earth_helper_cache')} {(st.cacheMb / 1024).toFixed(1)} {unite('G', lang)}</>}
             </p>
           )}
           {st?.lastExit && (

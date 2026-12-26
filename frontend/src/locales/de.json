@@ -721,5 +721,18 @@
   "console_sans_fin_aide": "Leer lassen für eine Sperre ohne Ende.",
   "console_debloquer": "Entsperren",
   "console_bannis_illisibles": "Das Plugin konnte die Sperrliste nicht lesen und behält die vorherige.",
-  "beammp_username": "BeamMP-Benutzername"
+  "beammp_username": "BeamMP-Benutzername",
+  "alerte_auth_key_missing": "Kein AuthKey: BeamMP-Server startet nicht. Erstellen Sie einen Schlüssel auf https://accounts.beammp.com/app/keymaster, tragen Sie ihn in ServerConfig.toml ein (Zeile AuthKey) und starten Sie den Server neu.",
+  "alerte_auth_key_invalid": "AuthKey ungültig oder abgelaufen: Der Server erscheint nicht in der offiziellen BeamMP-Liste (Direktverbindung bleibt möglich). Erzeugen Sie einen neuen Schlüssel auf https://accounts.beammp.com/app/keymaster und tragen Sie ihn in der Konfiguration ein.",
+  "backup_count_one": "{n} Archiv",
+  "discord_lang": "Sprache der Nachrichten (alle Server)",
+  "audit_a_greffon_pose": "Moderations-Plugin installiert",
+  "audit_a_console_message": "Nachricht ins Spiel gesendet",
+  "audit_a_joueur_bloque": "Spieler gesperrt",
+  "audit_a_joueur_debloque": "Spieler entsperrt",
+  "audit_a_joueur_expulse": "Spieler gekickt",
+  "audit_a_reglage_panneau": "Panel-Einstellung geändert",
+  "audit_a_sauvegarde_creee": "Sicherung erstellt",
+  "audit_a_sauvegarde_restauree": "Sicherung wiederhergestellt",
+  "unit_power": "PS"
 }

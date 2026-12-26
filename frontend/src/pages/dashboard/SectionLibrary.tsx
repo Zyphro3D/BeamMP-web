@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { Library, Plus, Trash2 } from 'lucide-react'
 import { api, type LibraryItem } from '../../lib/api'
 import { useI18n } from '../../context/I18nContext'
+import { taille } from '../../lib/taille'
 
 // Bibliothèque commune aux serveurs : chaque zip y est une fois, et chaque serveur qui l'utilise a un lien dans
 // son Client/. Ajouter à ce serveur ne recopie rien. Un zip que plus aucun serveur n'utilise peut être supprimé.
 export function SectionLibrary({ instanceId, onRefresh }: { instanceId: string; onRefresh: () => void }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const [items, setItems] = useState<LibraryItem[] | null>(null)
   const [enabled, setEnabled] = useState(true)
   const [busy, setBusy] = useState('')
@@ -31,7 +32,6 @@ export function SectionLibrary({ instanceId, onRefresh }: { instanceId: string; 
     }
   }
 
-  const size = (b: number) => b > 1e6 ? `${(b / 1e6).toFixed(1)} Mo` : `${Math.round(b / 1024)} Ko`
   const typeLabel = (ty: LibraryItem['type']) => ty === 'map' ? t('library_type_map')
     : ty === 'vehicle' ? t('library_type_vehicle') : t('library_type_mod')
 
@@ -53,7 +53,7 @@ export function SectionLibrary({ instanceId, onRefresh }: { instanceId: string; 
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium truncate">{item.name}</p>
                 <p className="text-[11px] text-zinc-500 truncate">
-                  {typeLabel(item.type)} · {item.filename} · {size(item.size)} · {item.servers.length
+                  {typeLabel(item.type)} · {item.filename} · {taille(item.size, lang)} · {item.servers.length
                     ? `${t('library_used_by')} ${item.servers.map(s => s.name).join(', ')}`
                     : t('library_unused')}
                   {item.archived.length > 0 && ` · ${t('library_archived')} ${item.archived.join(', ')}`}

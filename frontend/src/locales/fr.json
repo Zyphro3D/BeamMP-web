@@ -720,5 +720,18 @@
   "console_sans_fin": "sans fin",
   "console_sans_fin_aide": "Laissez vide pour un blocage sans fin.",
   "console_debloquer": "Débloquer",
-  "console_bannis_illisibles": "Le greffon n'a pas pu lire la liste de blocage et garde la précédente."
+  "console_bannis_illisibles": "Le greffon n'a pas pu lire la liste de blocage et garde la précédente.",
+  "alerte_auth_key_missing": "Aucune clé AuthKey : BeamMP-Server refuse de démarrer. Créez une clé sur https://accounts.beammp.com/app/keymaster puis mettez-la dans ServerConfig.toml (ligne AuthKey) et redémarrez le serveur.",
+  "alerte_auth_key_invalid": "Clé AuthKey invalide ou expirée : le serveur est invisible dans la liste BeamMP officielle (la connexion directe reste possible). Générez une nouvelle clé sur https://accounts.beammp.com/app/keymaster puis reportez-la dans Configuration.",
+  "backup_count_one": "{n} archive",
+  "discord_lang": "Langue des messages (tous les serveurs)",
+  "audit_a_greffon_pose": "Greffon de modération posé",
+  "audit_a_console_message": "Message envoyé en jeu",
+  "audit_a_joueur_bloque": "Joueur bloqué",
+  "audit_a_joueur_debloque": "Joueur débloqué",
+  "audit_a_joueur_expulse": "Joueur expulsé",
+  "audit_a_reglage_panneau": "Réglage du panel modifié",
+  "audit_a_sauvegarde_creee": "Sauvegarde créée",
+  "audit_a_sauvegarde_restauree": "Sauvegarde restaurée",
+  "unit_power": "ch"
 }

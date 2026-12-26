@@ -55,29 +55,30 @@ export function ModCard({ instanceId, mod, onToggle, onDelete, onRefresh }: {
             {mod.metadata && <div className="mt-1"><ModMetaBadges metadata={mod.metadata} /></div>}
           </div>
 
-          <div className="flex items-center gap-2 mt-auto">
+          <div className="flex flex-wrap items-center gap-2 mt-auto">
             <span className={mod.active ? 'badge-or' : 'badge-neutre'}>
               {t(mod.active ? 'active' : 'inactive')}
             </span>
-            <div className="flex-1" />
-            <input ref={imageInputRef} type="file" accept="image/*" className="hidden"
-              onChange={e => handleImageChange(e.target.files?.[0])} />
-            <button onClick={() => imageInputRef.current?.click()} disabled={uploadingImg}
-              className="cible grid place-items-center p-1.5 text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/5 rounded-lg transition-colors disabled:opacity-50"
-              title={t('change_image')} aria-label={t('change_image')}>
-              <ImageIcon size={14} className={uploadingImg ? 'animate-spin' : ''} />
-            </button>
-            <button onClick={() => setEditingDesc(true)}
-              className="cible grid place-items-center p-1.5 text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/5 rounded-lg transition-colors"
-              title={t('edit_description')} aria-label={t('edit_description')}>
-              <Pencil size={14} />
-            </button>
-            <Toggle checked={mod.active} onChange={onToggle} label={mod.name} />
-            <button onClick={onDelete}
-              className="cible grid place-items-center p-1.5 text-zinc-500 hover:text-accent hover:bg-accent/10 rounded-lg transition-colors"
-              title={t('delete')} aria-label={t('delete')}>
-              <Trash2 size={14} />
-            </button>
+            <div className="flex items-center gap-1 ml-auto">
+              <input ref={imageInputRef} type="file" accept="image/*" className="hidden"
+                onChange={e => handleImageChange(e.target.files?.[0])} />
+              <button onClick={() => imageInputRef.current?.click()} disabled={uploadingImg}
+                className="cible grid place-items-center p-1.5 text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/5 rounded-lg transition-colors disabled:opacity-50"
+                title={t('change_image')} aria-label={t('change_image')}>
+                <ImageIcon size={14} className={uploadingImg ? 'animate-spin' : ''} />
+              </button>
+              <button onClick={() => setEditingDesc(true)}
+                className="cible grid place-items-center p-1.5 text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/5 rounded-lg transition-colors"
+                title={t('edit_description')} aria-label={t('edit_description')}>
+                <Pencil size={14} />
+              </button>
+              <Toggle checked={mod.active} onChange={onToggle} label={mod.name} />
+              <button onClick={onDelete}
+                className="cible grid place-items-center p-1.5 text-zinc-500 hover:text-accent hover:bg-accent/10 rounded-lg transition-colors"
+                title={t('delete')} aria-label={t('delete')}>
+                <Trash2 size={14} />
+              </button>
+            </div>
           </div>
           {imgError && <p className="text-xs text-accent">{imgError}</p>}
         </div>
