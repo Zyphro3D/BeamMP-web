@@ -254,6 +254,26 @@ def test_maps_activation_and_inactive_upload(admin, env):
     assert [m["name"] for m in active] == ["Italie"]
 
 
+def test_reactivating_a_map_already_in_client_moves_nothing(admin, env):
+    """`Map =` changé à la main vers une carte inconnue, le zip de la carte du panel resté dans Client/ (en production,
+    29/12/2026) : la réactiver remet `Map =` et la base, sans déplacer ni perdre le fichier."""
+    upload(admin, map_zip("black_hills"), "hills.zip", "Hills", "map", map_id="black_hills")
+    zip_path = env / "res" / "Client" / "hills.zip"
+    content = zip_path.read_bytes()
+    cfg = env / "ServerConfig.toml"
+    cfg.write_text(cfg.read_text().replace("gridmap_v2", "west_coast_usa"))
+    from beammp_panel import status
+    status.invalidate_cache("default")
+    assert admin.get("/api/i/default/status").json()["map"] == "west_coast_usa"
+    assert zip_path.read_bytes() == content                      # le réalignement de la base ne touche à aucun fichier
+
+    r = admin.post("/api/i/default/maps/activate", json={"map_id": "black_hills"})
+    assert r.status_code == 200, r.text
+    assert zip_path.read_bytes() == content and not (env / "res" / "inactive_map" / "hills.zip").exists()
+    assert 'Map = "/levels/black_hills/info.json"' in cfg.read_text()
+    assert [m["name"] for m in admin.get("/api/i/default/mods/active").json()] == ["Hills"]
+
+
 def test_scan_import_map_gets_level_and_activates(admin, env):
     """Carte posée à la main dans Client/ (cas EarthNG en production, 08/11/2026)."""
     upload(admin, map_zip("black_hills"), "hills.zip", "Hills", "map", map_id="black_hills")

@@ -104,6 +104,28 @@ def test_carte_ajoutee_rangee_si_une_carte_est_active(panel):
     assert (env / "bibliotheque" / "eifel.zip").is_file()
 
 
+def test_reactiver_une_carte_deja_liee_dans_client(panel):
+    """Bibliothèque en service : `Map =` changé à la main, le lien de la carte resté dans Client/ (29/12/2026).
+    La réactiver garde le même lien vers le même zip."""
+    client, env = panel
+    lib = env / "bibliotheque" / "hills.zip"
+    upload(client, "drift", map_zip("black_hills"), "hills.zip", "map", "Hills")
+    link = client_path("drift", "hills.zip")
+    assert os.path.islink(link) and os.path.realpath(link) == str(lib)
+    cfg = env / "servers" / "drift" / "ServerConfig.toml"
+    cfg.write_text(cfg.read_text().replace("gridmap_v2", "west_coast_usa"))
+    from beammp_panel import status
+    status.invalidate_cache("drift")
+    assert client.get("/api/i/drift/status").json()["map"] == "west_coast_usa"
+    assert os.path.islink(link) and lib.is_file()
+
+    r = client.post("/api/i/drift/maps/activate", json={"map_id": "black_hills"})
+    assert r.status_code == 200, r.text
+    assert os.path.islink(link) and os.path.realpath(link) == str(lib) and lib.is_file()
+    assert 'Map = "/levels/black_hills/info.json"' in cfg.read_text()
+    assert [m["name"] for m in client.get("/api/i/drift/mods/active").json()] == ["Hills"]
+
+
 def test_migration_et_homonymes(panel):
     client, env = panel
     default = C.config.instances[0]
