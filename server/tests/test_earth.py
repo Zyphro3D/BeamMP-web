@@ -457,3 +457,12 @@ def test_version_relue_meme_taille_et_meme_date(env):
         os.utime(tmp, ns=(10**18, 10**18))
         os.replace(tmp, path)
         assert earth_release.installed_version(C.config.instances[0]) == version
+
+
+def test_image_du_conteneur_a_curl():
+    """Le plugin serveur de BeamNG.Earth s'annonce à sa liste par curl : sans lui dans l'image, le serveur
+    n'apparaissait sur aucune liste, sans une ligne d'erreur (29/12/2026)."""
+    from pathlib import Path
+    dockerfile = (Path(__file__).resolve().parents[2] / "Dockerfile").read_text(encoding="utf-8")
+    assert any("apt-get install" in line and " curl" in line for line in dockerfile.splitlines())
+

@@ -13,8 +13,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
 WORKDIR /app
 
 # liblua5.3-0 : demandée par BeamMP-Server, que le conteneur « jeu » (même image) fait tourner
+# curl : le plugin serveur de BeamNG.Earth s'annonce à sa liste par curl (le Lua de BeamMP n'a pas de HTTP).
+# Sans lui l'annonce échouait en silence et le serveur n'était sur aucune liste (29/12/2026).
 RUN useradd --create-home --uid 1000 panel \
- && apt-get update && apt-get install -y --no-install-recommends gosu tzdata liblua5.3-0 \
+ && apt-get update && apt-get install -y --no-install-recommends gosu tzdata liblua5.3-0 curl \
  && rm -rf /var/lib/apt/lists/*
 
 COPY server/requirements.txt ./

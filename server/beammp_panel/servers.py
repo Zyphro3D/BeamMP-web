@@ -145,6 +145,7 @@ def used_ports(instances: list[InstanceConfig]) -> set[int]:
     return {instance_port(i) for i in instances}
 
 
+KEY_INVALID = "Clé AuthKey invalide (lettres, chiffres et tirets, à créer sur accounts.beammp.com/app/keymaster)"
 KEY_IN_USE = "Cette clé AuthKey sert déjà à un autre serveur : BeamMP n'affiche qu'un serveur par clé"
 _KEY_RE = re.compile(r"^AuthKey\s*=\s*[\"']?([^\"'\s#]+)", re.M)
 
@@ -205,7 +206,7 @@ def validate(name: str, port: Any, auth_key: str, instances: list[InstanceConfig
         raise ValueError(f"Le port {port} est déjà utilisé par un autre serveur")
     auth_key = str(auth_key or "").strip()
     if not AUTH_KEY_RE.match(auth_key):
-        raise ValueError("Clé AuthKey invalide (lettres, chiffres et tirets, à créer sur accounts.beammp.com/app/keymaster)")
+        raise ValueError(KEY_INVALID)
     if key_in_use(auth_key, instances):
         raise ValueError(KEY_IN_USE)
     return name, port, auth_key

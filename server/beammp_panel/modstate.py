@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 import zipfile
 from typing import Any
@@ -147,26 +148,46 @@ def activate_map(inst: InstanceConfig, map_id: str, mod_id: int | None = None) -
         return False, "Map not found"
     if mod_id is not None and new_map.get("map_id") != map_id:
         db().run("UPDATE mods SET map_id = ? WHERE id = ?", [map_id, new_map["id"]])
+    # Rien ne bouge tant que l'activation ne peut pas aller au bout (29/12/2026) : sans fichier de configuration,
+    # la base changeait seule ; sans le zip, `Map =` désignait une carte que personne ne pouvait charger.
+    content = read_text(inst.beammp.config_path)
+    if not content:
+        return False, "ServerConfig.toml introuvable ou vide : la carte ne peut pas être activée"
+    if _has_file(new_map) and not library.stored_path(inst, new_map):
+        return False, f"Le fichier de cette carte est introuvable : {new_map['filename']}"
     # La config d'abord : si elle ne peut pas être écrite, ni la base ni les fichiers
     # ne bougent (avant, un échec laissait la nouvelle carte active en base et
     # l'ancienne rangée, avec un `Map =` toujours sur l'ancienne).
-    content = read_text(inst.beammp.config_path)
-    if content:
-        write_text(inst.beammp.config_path, set_toml_key(content, "Map", format_toml_value("Map", map_config_value(map_id))))
+    write_text(inst.beammp.config_path, set_toml_key(content, "Map", format_toml_value("Map", map_config_value(map_id))))
     # Toutes les autres cartes actives, pas seulement la première : après un import
     # depuis le disque, deux cartes pouvaient l'être et l'ancienne restait dans Client/.
     # Toutes les autres cartes dont le zip est dans Client/, actives en base ou non : une base réalignée sur `Map =`
     # (status._active_map) pouvait laisser l'ancien zip dans Client/, téléchargé par les joueurs pour rien (#4521).
-    for current in db().all("SELECT * FROM mods WHERE type = 'map' AND instance_id = ?", [inst.id]):
-        if current["id"] == new_map["id"] or not _has_file(current):
-            continue
-        library.place(inst, current, False)
+    parked = []
+    try:
+        for current in db().all("SELECT * FROM mods WHERE type = 'map' AND instance_id = ?", [inst.id]):
+            if current["id"] == new_map["id"] or not _has_file(current):
+                continue
+            was_out = os.path.lexists(library.client_file(inst, current["filename"]))
+            library.place(inst, current, False)
+            if was_out:
+                parked.append(current)
+        new_map = library.place(inst, new_map, True)
+    except OSError:
+        # Panne en route (disque plein, droits) : `Map =` revient à sa valeur et les cartes déjà rangées
+        # reviennent dans Client/, sinon le fichier disait une carte et la base une autre. Au mieux : une
+        # seconde panne ici ne doit pas cacher la première.
+        try:
+            write_text(inst.beammp.config_path, content)
+            for current in parked:
+                library.place(inst, current, True)
+        except OSError:
+            log.exception("Retour arrière de l'activation de carte incomplet")
+        raise
 
     with db().transaction() as t:
         t.run("UPDATE mods SET active = 0 WHERE type = 'map' AND instance_id = ?", [inst.id])
         t.run("UPDATE mods SET active = 1 WHERE id = ? AND instance_id = ?", [new_map["id"], inst.id])
-
-    new_map = library.place(inst, new_map, True)
 
     # Le plugin de BeamNG.Earth suit sa carte : sous Server/ seulement quand Earth est la carte active.
     from . import earth

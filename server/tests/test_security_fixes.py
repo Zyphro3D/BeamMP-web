@@ -138,9 +138,23 @@ def test_valid_map_still_activates(admin, env):
 
 
 def test_patch_config_strips_control_characters(admin, env):
-    assert admin.patch("/api/i/default/config", json={"Name": "a\x0bb\x00c", "MaxPlayers": "-5"}).status_code == 200
+    assert admin.patch("/api/i/default/config", json={"Name": "a\x0bb\x00c", "MaxPlayers": "12"}).status_code == 200
     cfg = tomllib.loads((env / "ServerConfig.toml").read_text())
-    assert cfg["General"]["Name"] == "abc" and cfg["General"]["MaxPlayers"] == 0
+    assert cfg["General"]["Name"] == "abc" and cfg["General"]["MaxPlayers"] == 12
+
+
+def test_patch_config_refuses_what_would_break_the_server(admin, env):
+    """Valeurs qui s'écrivaient telles quelles ou devenaient 0 sans un mot (29/12/2026) : refusées, fichier intact."""
+    path = env / "ServerConfig.toml"
+    avant = path.read_text()
+    for bad in ({"MaxPlayers": "-5"}, {"MaxPlayers": "abc"}, {"MaxCars": "1.5"}, {"MaxPlayers": True},
+                {"AuthKey": "pas une clé !!"}, {"AuthKey": "court"}):
+        assert admin.patch("/api/i/default/config", json=bad).status_code == 400, bad
+        assert path.read_text() == avant, bad
+    # une valeur absente ne touche pas au réglage (elle s'écrivait "None", AuthKey comprise)
+    assert admin.patch("/api/i/default/config", json={"Description": None, "AuthKey": None, "MaxPlayers": 10}).status_code == 200
+    cfg = tomllib.loads(path.read_text())["General"]
+    assert (cfg["Description"], cfg["AuthKey"], cfg["MaxPlayers"]) == ("desc", "NE-DOIT-JAMAIS-SORTIR", 10)
 
 
 # ── Corps JSON ────────────────────────────────────────────────

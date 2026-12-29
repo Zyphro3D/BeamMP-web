@@ -14,6 +14,14 @@ dernière entrée de ce fichier.
 - Cartes : quand `Map =` de ServerConfig.toml désigne une carte que le panel ne connaît pas (ligne
   modifiée à la main), l'écran « Cartes » n'affiche plus l'ancienne carte comme active. Elle peut être
   réactivée d'un clic.
+- BeamNG.Earth sous Docker ou Podman : le serveur n'apparaissait pas dans la liste des serveurs
+  BeamNG.Earth. L'image du conteneur n'avait pas `curl`, dont le plugin se sert pour s'annoncer.
+- Configuration du serveur : une clé AuthKey mal formée, un nombre de places ou de voitures illisible ou
+  négatif sont refusés avec un message, au lieu d'être écrits tels quels ou remplacés par 0.
+- Cartes : activer une carte dont le fichier a disparu, ou quand ServerConfig.toml est vide, est refusé
+  avec un message. Avant, l'activation « réussissait » et le serveur pointait sur une carte introuvable.
+- Cartes : si le déplacement des fichiers échoue en cours d'activation (disque plein, droits), le panel
+  remet la carte précédente au lieu de rester à moitié changé.
 - Journaux : l'adresse du webhook Discord n'est plus écrite dans les journaux du conteneur à chaque
   notification. Si vos journaux ont été partagés, régénérez le webhook dans Discord.
 

@@ -420,6 +420,52 @@ def test_activate_map_changes_nothing_when_config_unwritable(admin, env, monkeyp
     assert active == ["Hills"]
 
 
+def test_activate_map_refuses_when_it_cannot_finish(admin, env):
+    """Zip disparu ou ServerConfig.toml vide : l'activation « réussissait » à moitié (29/12/2026). Refus, rien ne bouge."""
+    upload(admin, map_zip("black_hills"), "hills.zip", "Hills", "map", map_id="black_hills")
+    m2 = upload(admin, map_zip("italy"), "italy.zip", "Italie", "map", map_id="italy").json()
+    cfg = env / "ServerConfig.toml"
+
+    def state():
+        actives = [m["name"] for m in admin.get("/api/i/default/mods").json() if m["type"] == "map" and m["active"]]
+        return actives, sorted(p.name for p in (env / "res" / "Client").iterdir()), cfg.read_text()
+
+    avant = state()
+    parked = env / "res" / "inactive_map" / "italy.zip"
+    parked.rename(env / "italy.ailleurs")
+    r = admin.post("/api/i/default/maps/activate", json={"mod_id": m2["id"]})
+    assert r.status_code == 409 and "italy.zip" in r.json()["error"]
+    assert state() == avant
+    (env / "italy.ailleurs").rename(parked)
+
+    cfg.write_text("")
+    assert admin.post("/api/i/default/maps/activate", json={"mod_id": m2["id"]}).status_code == 409
+    assert state() == (avant[0], avant[1], "")
+
+
+def test_activate_map_rolls_back_when_files_fail(admin, env, monkeypatch):
+    """Panne pendant le déplacement des fichiers : `Map =` revient à sa valeur, l'ancienne carte reste en place."""
+    upload(admin, map_zip("black_hills"), "hills.zip", "Hills", "map", map_id="black_hills")
+    m2 = upload(admin, map_zip("italy"), "italy.zip", "Italie", "map", map_id="italy").json()
+    assert admin.post("/api/i/default/maps/activate", json={"map_id": "black_hills"}).status_code == 200
+    cfg = env / "ServerConfig.toml"
+    avant = cfg.read_text()
+    from beammp_panel import library
+    real = library.place
+
+    def place(inst, mod, active):
+        if active and mod["filename"] == "italy.zip":
+            raise OSError(28, "No space left on device")
+        return real(inst, mod, active)
+    monkeypatch.setattr(library, "place", place)
+    with pytest.raises(OSError):
+        admin.post("/api/i/default/maps/activate", json={"mod_id": m2["id"]})
+    assert cfg.read_text() == avant
+    assert (env / "res" / "Client" / "hills.zip").is_file() and (env / "res" / "inactive_map" / "italy.zip").is_file()
+    active = [m["name"] for m in admin.get("/api/i/default/mods").json() if m["type"] == "map" and m["active"]]
+    assert active == ["Hills"]
+
+
 def test_level_id_ambiguous_or_absent():
     from beammp_panel.analyzer import level_id
     assert level_id(["levels/a/info.json", "levels/a/x.dae"]) == "a"

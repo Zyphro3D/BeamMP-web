@@ -25,7 +25,7 @@ from .db import db, dumps, now_iso
 from .discord import notify_map_change, notify_mod_upload, notify_restart, notify_update
 from .files import delete_file, ensure_dir, read_text, safe_basename, tail_lines, write_text
 from .logwatch import active_alerts
-from .modstate import (ALLOWED_CONFIG_KEYS, READONLY_CONFIG_KEYS, SECRET_CONFIG_KEYS, activate_map, format_toml_value, is_earth_map, level_of, map_config_value, map_levels, valid_map_id, read_config_entries,
+from .modstate import (ALLOWED_CONFIG_KEYS, CONFIG_KEY_TOML_TYPE, READONLY_CONFIG_KEYS, SECRET_CONFIG_KEYS, activate_map, format_toml_value, is_earth_map, level_of, map_config_value, map_levels, valid_map_id, read_config_entries,
                        set_mod_active, set_toml_key)
 from .security import ApiError, limiter, require_admin, require_auth
 from .status import invalidate_cache
@@ -438,7 +438,8 @@ async def maps_activate(request: Request):
     previous = db().one("SELECT name FROM mods WHERE instance_id = ? AND type = 'map' AND active = 1 LIMIT 1", [inst.id])
     good, result = await run_in_threadpool(activate_map, inst, map_id, mod_id)
     if not good:
-        raise ApiError(404, result)
+        # 404 pour une carte inconnue (comme avant) ; 409 quand la carte existe mais ne peut pas être activée.
+        raise ApiError(404 if result in ("Map not found", "Identifiant de carte invalide") else 409, result)
     invalidate_cache(inst.id)
     log_activity(inst.id, "map_change", f"Carte changée → {result['name']}", params={"map": result["name"]})
     await notify_map_change(inst, result, previous["name"] if previous else None)
@@ -467,6 +468,17 @@ async def patch_config(request: Request):
             raise ApiError(400, f"Réglage décidé ailleurs dans le panneau : {key}")
         if key not in ALLOWED_CONFIG_KEYS:
             raise ApiError(400, f"Clé de configuration non autorisée : {key}")
+    # Une valeur absente (null) ne touche pas au réglage : elle s'écrivait « None » dans le fichier,
+    # AuthKey comprise (29/12/2026).
+    body = {k: v for k, v in body.items() if v is not None}
+    for key in (k for k in body if CONFIG_KEY_TOML_TYPE.get(k) == "number"):
+        # format_toml_value écrivait 0 pour une valeur illisible : un serveur à zéro place, sans un mot.
+        try:
+            n = float(body[key])
+        except (TypeError, ValueError):
+            n = -1
+        if isinstance(body[key], bool) or n < 0 or not n.is_integer():
+            raise ApiError(400, f"{key} attend un nombre entier positif")
     # L'AuthKey est l'identité du serveur auprès de BeamMP : seul le super-admin y touche,
     # et un champ laissé vide garde celle qui est en place (on ne l'efface pas par mégarde).
     if "AuthKey" in body:
@@ -474,6 +486,9 @@ async def patch_config(request: Request):
             raise ApiError(403, "AuthKey : super-admin seulement")
         if not str(body["AuthKey"]).strip():
             del body["AuthKey"]
+        elif not servers.AUTH_KEY_RE.match(str(body["AuthKey"]).strip()):
+            # Même contrôle qu'à l'ajout d'un serveur : une clé mal collée coupait le serveur de la liste.
+            raise ApiError(400, servers.KEY_INVALID)
         elif servers.key_in_use(str(body["AuthKey"]).strip(), C.config.instances, inst.id):
             raise ApiError(400, servers.KEY_IN_USE)
     content = read_text(inst.beammp.config_path)
