@@ -186,6 +186,7 @@ MESSAGES: dict[str, str] = {
     "Le serveur de l'installation ne se retire pas": "The server from the installation cannot be removed",
     "Serveur {} inconnu : pas de ServerConfig.toml dans son dossier": "Unknown server {}: no ServerConfig.toml in its folder",
     "Clé AuthKey invalide (lettres, chiffres et tirets, à créer sur accounts.beammp.com/app/keymaster)": "Invalid AuthKey (letters, digits and dashes, created at accounts.beammp.com/app/keymaster)",
+    "Cette clé AuthKey sert déjà à un autre serveur : BeamMP n'affiche qu'un serveur par clé": "This AuthKey is already used by another server: BeamMP lists one server per key",
     "Le dossier {} existe déjà": "The folder {} already exists",
     "Le port doit être compris entre 1024 et 65535": "The port must be between 1024 and 65535",
     "Le port {} est déjà utilisé par un autre serveur": "Port {} is already used by another server",

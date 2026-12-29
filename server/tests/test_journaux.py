@@ -51,3 +51,8 @@ def test_le_journal_du_panneau_ne_grandit_pas_sans_fin():
     gardees = panellog.lines(panellog.MAX)
     assert len(gardees) == panellog.MAX
     assert gardees[-1]["message"].endswith(str(panellog.MAX + 49))
+
+
+def test_les_requetes_sortantes_ne_sont_pas_journalisees(admin):
+    """httpx au niveau INFO écrit l'adresse entière de chaque requête, donc le webhook Discord (29/12/2026)."""
+    assert not logging.getLogger("httpx").isEnabledFor(logging.INFO)

@@ -40,6 +40,9 @@ class MemoryHandler(logging.Handler):
 
 def install() -> None:
     """Branche le greffon sur le journal du panneau, une seule fois."""
+    # httpx écrit chaque requête au niveau INFO, adresse entière comprise : celle d'un webhook Discord
+    # est un secret, elle finissait en clair dans les journaux du conteneur (29/12/2026).
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     root = logging.getLogger("beammp_panel")
     if any(isinstance(h, MemoryHandler) for h in root.handlers):
         return

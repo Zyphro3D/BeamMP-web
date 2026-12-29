@@ -624,6 +624,8 @@ def test_status_map_follows_server_config(admin, env):
     cfg.write_text(cfg.read_text().replace("gridmap_v2", "beamng_earth"))
     st = admin.get("/api/i/default/status").json()
     assert (st["map"], st["mapName"]) == ("beamng_earth", "beamng_earth")
+    # ... et la carte de la base n'est plus donnée active : l'écran Cartes laisse la réactiver (29/12/2026)
+    assert not [m for m in admin.get("/api/i/default/mods").json() if m["type"] == "map" and m["active"]]
     # carte connue mais inactive en base : son nom s'affiche et la base se réaligne
     upload(admin, map_zip("italy"), "italy.zip", "Italie", "map", map_id="italy")
     cfg.write_text(cfg.read_text().replace("beamng_earth", "italy"))

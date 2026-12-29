@@ -4,6 +4,19 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/).
 `X-BeamMP-Panel-Version` (header HTTP sur chaque réponse API) reflète la
 dernière entrée de ce fichier.
 
+## [À venir]
+
+### Corrigé
+
+- Deux serveurs sur la même clé AuthKey : le panel refuse une clé déjà utilisée par un autre de ses
+  serveurs, à l'ajout comme dans « Configuration du serveur ». BeamMP n'affiche qu'un serveur par clé :
+  avec la même clé, l'un des deux disparaissait de la liste publique sans aucune erreur dans son journal.
+- Cartes : quand `Map =` de ServerConfig.toml désigne une carte que le panel ne connaît pas (ligne
+  modifiée à la main), l'écran « Cartes » n'affiche plus l'ancienne carte comme active. Elle peut être
+  réactivée d'un clic.
+- Journaux : l'adresse du webhook Discord n'est plus écrite dans les journaux du conteneur à chaque
+  notification. Si vos journaux ont été partagés, régénérez le webhook dans Discord.
+
 ## [3.6.3] — 2026-12-27
 
 ### Ajouté

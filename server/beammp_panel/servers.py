@@ -145,6 +145,26 @@ def used_ports(instances: list[InstanceConfig]) -> set[int]:
     return {instance_port(i) for i in instances}
 
 
+KEY_IN_USE = "Cette clé AuthKey sert déjà à un autre serveur : BeamMP n'affiche qu'un serveur par clé"
+_KEY_RE = re.compile(r"^AuthKey\s*=\s*[\"']?([^\"'\s#]+)", re.M)
+
+
+def key_in_use(auth_key: str, instances: list[InstanceConfig], except_id: str | None = None) -> bool:
+    """La clé est-elle déjà celle d'un autre serveur du panel ? BeamMP tient une fiche par clé : deux serveurs sur la
+    même clé s'écrasent dans la liste publique, sans une ligne d'erreur dans leur journal (en production, 29/12/2026)."""
+    for inst in instances:
+        beammp = getattr(inst, "beammp", None)
+        if inst.id == except_id or not beammp:
+            continue
+        try:
+            m = _KEY_RE.search(Path(beammp.config_path).read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            continue
+        if m and m.group(1) == auth_key:
+            return True
+    return False
+
+
 def next_port(instances: list[InstanceConfig]) -> int:
     used = used_ports(instances)
     port = FIRST_PORT
@@ -186,6 +206,8 @@ def validate(name: str, port: Any, auth_key: str, instances: list[InstanceConfig
     auth_key = str(auth_key or "").strip()
     if not AUTH_KEY_RE.match(auth_key):
         raise ValueError("Clé AuthKey invalide (lettres, chiffres et tirets, à créer sur accounts.beammp.com/app/keymaster)")
+    if key_in_use(auth_key, instances):
+        raise ValueError(KEY_IN_USE)
     return name, port, auth_key
 
 

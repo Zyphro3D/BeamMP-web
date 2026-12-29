@@ -17,6 +17,7 @@ from starlette.routing import Route
 from . import config as C
 from . import audit
 from . import library
+from . import servers
 from .activity import log_activity
 from .agent import CHANNELS, can_restart, check_for_update, restart_via_agent, set_channel, update_via_agent
 from .analyzer import analyze_upload, analyze_zip, to_webp
@@ -473,6 +474,8 @@ async def patch_config(request: Request):
             raise ApiError(403, "AuthKey : super-admin seulement")
         if not str(body["AuthKey"]).strip():
             del body["AuthKey"]
+        elif servers.key_in_use(str(body["AuthKey"]).strip(), C.config.instances, inst.id):
+            raise ApiError(400, servers.KEY_IN_USE)
     content = read_text(inst.beammp.config_path)
     if not content:
         raise ApiError(404, "ServerConfig.toml not found")

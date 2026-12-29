@@ -19,6 +19,7 @@ from .conftest import login
 from .test_runner import make_exe
 
 KEY = "abcd1234-ef56-7890-abcd-1234567890ab"  # gitleaks:allow (valeur de test)
+KEY2 = "abcd1234-ef56-7890-abcd-1234567890cd"  # gitleaks:allow (valeur de test)
 
 
 @pytest.fixture()
@@ -75,8 +76,8 @@ def test_add_start_list_remove(local):
     assert KEY not in client.get("/api/admin/servers").text          # la clé ne ressort jamais
 
     # Même port refusé ; même nom = nouvel identifiant.
-    assert client.post("/api/admin/servers", json={"name": "Autre", "port": 30900, "authKey": KEY}).status_code == 400
-    r2 = client.post("/api/admin/servers", json={"name": "Soirée drift", "port": 30901, "authKey": KEY})
+    assert client.post("/api/admin/servers", json={"name": "Autre", "port": 30900, "authKey": KEY2}).status_code == 400
+    r2 = client.post("/api/admin/servers", json={"name": "Soirée drift", "port": 30901, "authKey": KEY2})
     assert r2.json()["server"]["id"] == "soiree-drift-2"
 
     # La configuration rechargée (redémarrage du panel) retrouve les serveurs ajoutés.
@@ -116,6 +117,26 @@ def test_instance_port_reads_server_config(env, monkeypatch):
     monkeypatch.delenv("BEAMMP_SERVER_PORT")
     C.set_config(C.load_config())
     assert servers.next_port(C.config.instances) == 30815
+
+
+def test_same_key_refused_on_two_servers(local):
+    """Deux serveurs sur la même AuthKey s'écrasent dans la liste BeamMP, sans erreur au journal (29/12/2026)."""
+    client, env = local
+    # à la création : la clé du serveur de l'installation
+    r = client.post("/api/admin/servers", json={"name": "Copie", "port": 30901, "authKey": "NE-DOIT-JAMAIS-SORTIR"})
+    assert r.status_code == 400 and "AuthKey" in r.json()["error"]
+    assert not (env / "servers" / "copie").exists()
+    assert client.post("/api/admin/servers", json={"name": "Event", "port": 30900, "authKey": KEY}).status_code == 201
+    # à la modification : la clé de l'autre serveur, refusée sans rien écrire
+    cfg = env / "ServerConfig.toml"
+    avant = cfg.read_text()
+    r = client.patch("/api/i/default/config", json={"AuthKey": KEY})
+    assert r.status_code == 400 and "AuthKey" in r.json()["error"]
+    assert cfg.read_text() == avant
+    # sa propre clé, ou une clé libre, passe
+    assert client.patch("/api/i/default/config", json={"AuthKey": "NE-DOIT-JAMAIS-SORTIR"}).status_code == 200
+    assert client.patch("/api/i/default/config", json={"AuthKey": "libre-0000-1111"}).status_code == 200
+    assert 'AuthKey = "libre-0000-1111"' in cfg.read_text()
 
 
 def test_admin_cannot_add(local):

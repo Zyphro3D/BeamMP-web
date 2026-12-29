@@ -118,6 +118,11 @@ def _active_map(inst: InstanceConfig) -> dict[str, Any] | None:
                 "SELECT id, map_id, name, active FROM mods WHERE instance_id = ? AND type = 'map' AND map_id = ?",
                 [inst.id, level])
             if not row:
+                # Carte inconnue du panel (`Map =` écrit à la main) : plus aucune carte de la base n'est
+                # active, sinon l'écran Cartes affichait l'ancienne comme chargée sans bouton pour la
+                # remettre (en production, 29/12/2026).
+                if db().one("SELECT 1 FROM mods WHERE instance_id = ? AND type = 'map' AND active = 1", [inst.id]):
+                    db().run("UPDATE mods SET active = 0 WHERE type = 'map' AND instance_id = ?", [inst.id])
                 return {"map_id": level, "name": level}
             if not row["active"]:
                 with db().transaction() as t:
