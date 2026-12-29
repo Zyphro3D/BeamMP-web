@@ -201,9 +201,11 @@ export function Dashboard() {
               <ErrorBanner message={restartError} onDismiss={() => setRestartError('')} />
             </div>
           )}
+          {/* key={instanceId} : l'écran repart de zéro quand on change de serveur. Sans lui, une saisie
+              faite pour un serveur (clé AuthKey, port…) restait affichée et partait vers l'autre. */}
           {section === 'dashboard' && <SectionDashboard instanceId={instanceId} mods={mods} maps={maps} vehicles={vehicles} loading={loading} />}
           {section === 'mods'      && <SectionMods instanceId={instanceId} mods={modList} vehicles={vehicles} onRefresh={refresh} loading={loading} onNeedsRestart={() => setNeedsRestart(true)} />}
-          {section === 'maps'      && <SectionMaps instanceId={instanceId} maps={maps} onRefresh={refresh} loading={loading} onNeedsRestart={() => setNeedsRestart(true)} />}
+          {section === 'maps'      && <SectionMaps key={instanceId} instanceId={instanceId} maps={maps} onRefresh={refresh} loading={loading} onNeedsRestart={() => setNeedsRestart(true)} />}
           {section === 'players'   && <SectionPlayers instanceId={instanceId} />}
           {section === 'upload'       && (user?.role === 'superadmin' || user?.role === 'admin') && <><SectionUpload instanceId={instanceId} onRefresh={refresh} /><SectionLibrary instanceId={instanceId} onRefresh={refresh} /></>}
           {section === 'overview'     && <SectionOverview onOuvrirServeur={(id, s) => { setInstanceId(id); setSection(s) }} />}
@@ -211,15 +213,15 @@ export function Dashboard() {
           {section === 'audit'        && user?.role === 'superadmin' && <SectionAudit />}
           {section === 'library'      && (user?.role === 'superadmin' || user?.role === 'admin') && <SectionBibliotheque instanceId={instanceId} onRefresh={refresh} />}
           {section === 'logs'         && <SectionLogs instanceId={instanceId} nomServeur={currentInstance?.name ?? instanceId} />}
-          {section === 'console'      && <SectionConsole instanceId={instanceId} nomServeur={currentInstance?.name ?? instanceId} />}
-          {section === 'config'       && (user?.role === 'superadmin' || user?.role === 'admin') && <SectionConfig instanceId={instanceId} nomServeur={currentInstance?.name ?? instanceId} cibleReglage={cibleReglage} onAller={s => { setCibleReglage(null); setSection(s as AdminSection) }} canRestart={canRestart} restarting={restarting} onRestart={handleRestart} />}
-          {section === 'presets'      && (user?.role === 'superadmin' || user?.role === 'admin') && <SectionPresets instanceId={instanceId} mods={modList} vehicles={vehicles} maps={maps} onApplied={refresh} onNeedsRestart={() => setNeedsRestart(true)} />}
-          {section === 'consistency'  && (user?.role === 'superadmin' || user?.role === 'admin') && <SectionConsistency instanceId={instanceId} />}
-          {section === 'import'       && (user?.role === 'superadmin' || user?.role === 'admin') && <SectionScanImport instanceId={instanceId} onRefresh={refresh} />}
+          {section === 'console'      && <SectionConsole key={instanceId} instanceId={instanceId} nomServeur={currentInstance?.name ?? instanceId} />}
+          {section === 'config'       && (user?.role === 'superadmin' || user?.role === 'admin') && <SectionConfig key={instanceId} instanceId={instanceId} nomServeur={currentInstance?.name ?? instanceId} cibleReglage={cibleReglage} onAller={s => { setCibleReglage(null); setSection(s as AdminSection) }} canRestart={canRestart} restarting={restarting} onRestart={handleRestart} />}
+          {section === 'presets'      && (user?.role === 'superadmin' || user?.role === 'admin') && <SectionPresets key={instanceId} instanceId={instanceId} mods={modList} vehicles={vehicles} maps={maps} onApplied={refresh} onNeedsRestart={() => setNeedsRestart(true)} />}
+          {section === 'consistency'  && (user?.role === 'superadmin' || user?.role === 'admin') && <SectionConsistency key={instanceId} instanceId={instanceId} />}
+          {section === 'import'       && (user?.role === 'superadmin' || user?.role === 'admin') && <SectionScanImport key={instanceId} instanceId={instanceId} onRefresh={refresh} />}
           {section === 'admin'        && user?.role === 'superadmin' && <SectionAdmin />}
           {section === 'install'      && user?.role === 'superadmin' && <SectionInstall />}
           {section === 'servers'      && (user?.role === 'superadmin' || user?.role === 'admin') && <SectionServers onChanged={loadInstances} />}
-          {section === 'earth'        && earth && (user?.role === 'superadmin' || user?.role === 'admin') && <SectionEarth instanceId={instanceId} canRestart={canRestart} restarting={restarting} onRestart={handleRestart} />}
+          {section === 'earth'        && earth && (user?.role === 'superadmin' || user?.role === 'admin') && <SectionEarth key={instanceId} instanceId={instanceId} canRestart={canRestart} restarting={restarting} onRestart={handleRestart} />}
         </main>
         <PiedDePage />
       </div>

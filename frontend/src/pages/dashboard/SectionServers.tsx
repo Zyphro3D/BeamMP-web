@@ -142,7 +142,7 @@ export function SectionServers({ onChanged }: { onChanged: () => void }) {
             </div>
             <div>
               <label htmlFor="srv-key" className="text-xs text-zinc-500">AuthKey</label>
-              <input id="srv-key" className="input font-mono" type="password" autoComplete="off" value={authKey}
+              <input id="srv-key" className="input font-mono" type="password" autoComplete="new-password" value={authKey}
                 onChange={e => setAuthKey(e.target.value)} required />
               <p className="text-[11px] text-zinc-500 mt-1">
                 {t('servers_key_hint')}{' '}

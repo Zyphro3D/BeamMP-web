@@ -4,6 +4,16 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/).
 `X-BeamMP-Panel-Version` (header HTTP sur chaque réponse API) reflète la
 dernière entrée de ce fichier.
 
+## [Non publié]
+
+### Corrigé
+
+- Configuration du serveur, avec plusieurs serveurs : une clé AuthKey (ou un autre réglage) saisie pour un
+  serveur restait dans le champ en passant à un autre, et y était écrite à l'enregistrement suivant. Les deux
+  serveurs finissaient sur la même clé et l'un disparaissait de la liste publique. L'écran repart maintenant
+  de zéro à chaque changement de serveur, et le champ de la clé se vide après l'enregistrement.
+- Même remise à zéro pour les écrans Cartes, Presets, Console, Cohérence, Import et BeamNG.Earth.
+
 ## [3.6.4] — 2026-12-29
 
 ### Corrigé

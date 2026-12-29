@@ -101,7 +101,8 @@ export function SectionConfig({ instanceId, nomServeur, cibleReglage, onAller, c
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault(); setSaving(true); setSaved(false)
-    const fd = new FormData(e.currentTarget)
+    const form = e.currentTarget
+    const fd = new FormData(form)
     const updates: Record<string,string> = { Name: name, Description: desc2 }
     for (const r of [...COURANTS_TOUS, ...AVANCES_TOUS].filter(x => !x.superadmin || getStoredUser()?.role === 'superadmin')) {
       if (r.cle === 'Name' || r.cle === 'Description' || r.type === 'lecture') continue
@@ -109,6 +110,12 @@ export function SectionConfig({ instanceId, nomServeur, cibleReglage, onAller, c
     }
     try {
       await api.updateConfig(instanceId, updates)
+      // Clé enregistrée : le champ se vide, sinon elle repartirait à chaque enregistrement suivant.
+      const cle = form.elements.namedItem('AuthKey')
+      if (cle instanceof HTMLInputElement && cle.value) {
+        cle.value = ''
+        setCfg(c => ({ ...c, AuthKeySet: 'true' }))
+      }
       setSaved(true); setTimeout(() => setSaved(false), 2000)
       toast(t('config_saved_toast'))
     }
@@ -175,7 +182,7 @@ export function SectionConfig({ instanceId, nomServeur, cibleReglage, onAller, c
             )}
           </div>
         ) : r.type === 'secret' ? (
-          <input id={id} name={r.cle} type="password" autoComplete="off" className="input"
+          <input id={id} name={r.cle} type="password" autoComplete="new-password" className="input"
             placeholder={cfg['AuthKeySet'] === 'true' ? t('secret_enregistre') : t('secret_absent')} />
         ) : r.type === 'interrupteur' ? (
           <div className="flex items-center gap-2">
